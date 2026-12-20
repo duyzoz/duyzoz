@@ -93,7 +93,6 @@ ${p.shades.map((s, i) => `.f${i}{fill:${s}}`).join(' ')}
 .shine{animation:shine ${LOOP}s ease-in-out infinite}
 .pulse{transform-box:fill-box;transform-origin:center;animation:pulse 1.7s ease-in-out infinite}
 .gp{animation:glowPulse 2.6s ease-in-out infinite}
-@media (prefers-reduced-motion: reduce){*{animation:none!important}}
 ${extraCss}
 </style>
 <rect width="${w}" height="${h}" rx="18" fill="${p.bg}"/>
@@ -575,7 +574,7 @@ for (const [name, build] of builders) {
 }
 if (!MID) {
   const pic = (name, alt, width) =>
-    `<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/${name}-dark.svg?v=2"><img src="profile/cards/${name}-light.svg?v=2" width="${width}" alt="${esc(alt)}"></picture>`;
+    `<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/${name}-dark.svg?v=3"><img src="profile/cards/${name}-light.svg?v=3" width="${width}" alt="${esc(alt)}"></picture>`;
   const altOf = name => builders.find(b => b[0] === name)[2];
   const readme = [
     pic('header', altOf('header'), '100%'), '',
