@@ -33,7 +33,6 @@ text{font-family:'JBM',ui-monospace,monospace;fill:#f8ecdb}
 .shine{animation:shine 12s ease-in-out infinite}
 .pulse{transform-box:fill-box;transform-origin:center;animation:pulse 1.7s ease-in-out infinite}
 .gp{animation:glowPulse 2.6s ease-in-out infinite}
-@media (prefers-reduced-motion: reduce){*{animation:none!important}}
 
 </style>
 <rect width="300" height="100" rx="18" fill="#120b06"/>
