@@ -1,5 +1,10 @@
 // Render every profile card as animated SVG (light + dark) and write README.md.
 // Everything is squares, like the GitHub contribution graph. CSS keyframes only.
+// v2: dense twinkling contribution noise, glow, light sweeps, terminal framing,
+// phase-offset build ripple (negative animation-delay, so the build repeats
+// every loop), resting state = finished card.
+// PROFILE_MID=1 renders a static mid-build frame set into profile/cards-mid/
+// (for preview-mid-dark.png); README is not touched in that mode.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +14,8 @@ import * as simpleIcons from 'simple-icons';
 import subsetFont from 'subset-font';
 
 const root = dirname(fileURLToPath(import.meta.url)) + '/..';
+const MID = process.env.PROFILE_MID === '1';
+const MID_T = 1.45; // seconds into the build phase for the mid frame
 const config = JSON.parse(await readFile(`${root}/profile/config.json`, 'utf8'));
 let data;
 try { data = JSON.parse(await readFile(`${root}/profile/data/github.json`, 'utf8')); }
@@ -19,17 +26,17 @@ if (!data) data = sampleData();
 // ---------- palette: full orange family ----------
 const PALETTES = {
   dark: {
-    bg: '#140d08', card: '#1c130c', border: '#40260f', text: '#f7ead9', muted: '#c4a582',
-    empty: '#2a1a0f', accent: '#ff7a1a', accentSoft: '#ffb25e',
-    shades: ['#33190a', '#572a0d', '#7d3c10', '#a34f12', '#cc6414', '#f07d1a', '#ffa04d'],
+    bg: '#120b06', card: '#1d130b', card2: '#150d07', border: '#4a2c11', text: '#f8ecdb', muted: '#c9a87f',
+    empty: '#2b1a0e', accent: '#ff7a1a', accentSoft: '#ffb25e', hot: '#ffd9a8',
+    shades: ['#3a1d09', '#5f2e0d', '#874210', '#ad5513', '#d66c15', '#f5861f', '#ffb25e'],
   },
   light: {
-    bg: '#fff6ec', card: '#fffdf9', border: '#f0d3b3', text: '#331d0c', muted: '#96683f',
-    empty: '#f7e3cc', accent: '#e85d04', accentSoft: '#f48c06',
-    shades: ['#ffe3c2', '#ffcb94', '#ffb25e', '#ff922b', '#f76707', '#e8590c', '#c2410c'],
+    bg: '#fff3e4', card: '#fffdf8', card2: '#ffedd8', border: '#eec493', text: '#331d0c', muted: '#96683f',
+    empty: '#f6dfc2', accent: '#e85d04', accentSoft: '#f48c06', hot: '#fff1de',
+    shades: ['#ffe0b8', '#ffc98a', '#ffae54', '#ff8f24', '#f96d08', '#e8590c', '#c2410c'],
   },
 };
-const LOOP = 12; // seconds, build / hold / clear / rebuild
+const LOOP = 12; // seconds: build ~0-4s, hold, clear ~11s, rebuild
 
 // ---------- font: JetBrains Mono subset to printable ASCII, embedded ----------
 async function fontCss() {
@@ -46,38 +53,119 @@ const FONT_CSS = await fontCss();
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const rnd = seed => { let s = seed; return () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; }; };
+const n1 = v => Math.round(v * 10) / 10;
+// phase offset: negative delay so each element's build moment repeats every loop
+const ph = offset => ` style="animation-delay:${(offset - LOOP).toFixed(2)}s"`;
+const midDim = (cls, delay) => MID && delay > MID_T && /(pop|flip|fade)/.test(cls) ? ' opacity="0.13"' : '';
 
 function svgDoc(w, h, p, body, extraCss = '') {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img">
+<defs>
+<linearGradient id="bgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${p.card}"/><stop offset="1" stop-color="${p.card2}"/></linearGradient>
+<linearGradient id="ag" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${p.accentSoft}"/><stop offset="1" stop-color="${p.accent}"/></linearGradient>
+<linearGradient id="swG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${p.accent}" stop-opacity="0"/><stop offset=".5" stop-color="${p.accent}" stop-opacity=".16"/><stop offset="1" stop-color="${p.accent}" stop-opacity="0"/></linearGradient>
+<filter id="glow" x="-70%" y="-70%" width="240%" height="240%"><feGaussianBlur stdDeviation="3.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="glowBig" x="-90%" y="-90%" width="280%" height="280%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<clipPath id="cardClip"><rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="17"/></clipPath>
+</defs>
 <style>
 ${FONT_CSS}
 text{font-family:'JBM',ui-monospace,monospace;fill:${p.text}}
-.muted{fill:${p.muted}} .accent{fill:${p.accent}} .bold{font-weight:700}
-@keyframes pop{0%,4%{opacity:.12;transform:scale(.4)}14%,88%{opacity:1;transform:scale(1)}96%,100%{opacity:.12;transform:scale(.4)}}
-@keyframes fadeUp{0%,6%{opacity:0;transform:translateY(10px)}16%,90%{opacity:1;transform:translateY(0)}97%,100%{opacity:0;transform:translateY(10px)}}
-@keyframes drawLine{0%,8%{stroke-dashoffset:var(--len)}30%,90%{stroke-dashoffset:0}97%,100%{stroke-dashoffset:var(--len)}}
-@keyframes flipIn{0%,6%{opacity:0;transform:rotateX(88deg)}18%,90%{opacity:1;transform:rotateX(0)}97%,100%{opacity:0;transform:rotateX(88deg)}}
-@keyframes growBar{0%,8%{transform:scaleX(0)}34%,90%{transform:scaleX(1)}97%,100%{transform:scaleX(0)}}
+.muted{fill:${p.muted}} .accent{fill:${p.accent}} .soft{fill:${p.accentSoft}} .bold{font-weight:700}
+.fe{fill:${p.empty}} .fa{fill:${p.accent}} .fs{fill:${p.accentSoft}} .fh{fill:${p.hot}} .fg{fill:url(#ag)}
+${p.shades.map((s, i) => `.f${i}{fill:${s}}`).join(' ')}
+@keyframes pop{0%{opacity:.08;transform:scale(.3)}9%{opacity:1;transform:scale(1.22)}15%,90%{opacity:1;transform:scale(1)}97%,100%{opacity:.08;transform:scale(.3)}}
+@keyframes fadeUp{0%{opacity:0;transform:translateY(12px)}11%,90%{opacity:1;transform:translateY(0)}97%,100%{opacity:0;transform:translateY(12px)}}
+@keyframes drawLine{0%{stroke-dashoffset:var(--len)}26%,90%{stroke-dashoffset:0}97%,100%{stroke-dashoffset:var(--len)}}
+@keyframes flipIn{0%{opacity:0;transform:rotateX(88deg) scale(.92)}14%{opacity:1;transform:rotateX(-8deg) scale(1.03)}19%,90%{opacity:1;transform:rotateX(0) scale(1)}97%,100%{opacity:0;transform:rotateX(88deg) scale(.92)}}
+@keyframes twinkle{0%,100%{opacity:.22}50%{opacity:.95}}
+@keyframes blink{0%,55%{opacity:1}56%,100%{opacity:0}}
+@keyframes sweep{0%,46%{transform:translateX(-340px);opacity:0}54%{opacity:1}80%,100%{transform:translateX(var(--sw));opacity:0}}
+@keyframes shine{0%,58%{transform:translateX(-90px) skewX(-18deg);opacity:0}66%{opacity:.55}88%,100%{transform:translateX(var(--sh));opacity:0}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.45)}}
+@keyframes glowPulse{0%,100%{opacity:.45}50%{opacity:1}}
 .pop{transform-box:fill-box;transform-origin:center;animation:pop ${LOOP}s ease-in-out infinite}
 .fade{animation:fadeUp ${LOOP}s ease-in-out infinite}
 .flip{transform-box:fill-box;transform-origin:center;animation:flipIn ${LOOP}s ease-in-out infinite}
+.tw{animation:twinkle 3.1s ease-in-out infinite alternate}
+.blink{animation:blink 1.1s steps(1) infinite}
+.sweep{animation:sweep ${LOOP}s ease-in-out infinite}
+.shine{animation:shine ${LOOP}s ease-in-out infinite}
+.pulse{transform-box:fill-box;transform-origin:center;animation:pulse 1.7s ease-in-out infinite}
+.gp{animation:glowPulse 2.6s ease-in-out infinite}
 @media (prefers-reduced-motion: reduce){*{animation:none!important}}
 ${extraCss}
 </style>
 <rect width="${w}" height="${h}" rx="18" fill="${p.bg}"/>
-<rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="17" fill="${p.card}" stroke="${p.border}" stroke-width="2"/>
+<rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="17" fill="url(#bgG)" stroke="${p.border}" stroke-width="2"/>
 ${body}
 </svg>`;
 }
-const sq = (x, y, s, fill, cls = '', delay = 0, r = 2) =>
-  `<rect class="${cls}" x="${x}" y="${y}" width="${s}" height="${s}" rx="${r}" fill="${fill}"${delay ? ` style="animation-delay:${delay.toFixed(2)}s"` : ''}/>`;
-const text = (x, y, str, size, cls = '', anchor = 'start', delay = 0) =>
-  `<text class="${cls}" x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}"${delay ? ` style="animation-delay:${delay.toFixed(2)}s"` : ''}>${esc(str)}</text>`;
-function title(x, y, str, p) {
-  return sq(x, y - 13, 14, p.accent, 'pop', 0, 3) + text(x + 24, y, str, 21, 'bold fade');
+
+// square: fillCls is a CSS class (f0..f6, fe, fa, fs, fh, fg) or a hex colour
+const sq = (x, y, s, fillCls, cls = '', delay = 0, r = 3, extra = '') => {
+  if (midDim(cls, delay)) extra = extra.replace(/ opacity="[^"]*"/, '');
+  const fill = fillCls.startsWith('#') ? ` fill="${fillCls}"` : '';
+  const klass = [cls, fillCls.startsWith('#') ? '' : fillCls].filter(Boolean).join(' ');
+  return `<rect${klass ? ` class="${klass}"` : ''} x="${n1(x)}" y="${n1(y)}" width="${n1(s)}" height="${n1(s)}" rx="${r}"${fill}${extra}${cls ? ph(delay) : ''}${midDim(cls, delay)}/>`;
+};
+const rect = (x, y, w, h, fillCls, cls = '', delay = 0, r = 4, extra = '') => {
+  if (midDim(cls, delay)) extra = extra.replace(/ opacity="[^"]*"/, '');
+  const fill = fillCls.startsWith('#') ? ` fill="${fillCls}"` : '';
+  const klass = [cls, fillCls.startsWith('#') ? '' : fillCls].filter(Boolean).join(' ');
+  return `<rect${klass ? ` class="${klass}"` : ''} x="${n1(x)}" y="${n1(y)}" width="${n1(w)}" height="${n1(h)}" rx="${r}"${fill}${extra}${cls ? ph(delay) : ''}${midDim(cls, delay)}/>`;
+};
+const text = (x, y, str, size, cls = '', anchor = 'start', delay = 0, extra = '') =>
+  `<text class="${cls}" x="${n1(x)}" y="${n1(y)}" font-size="${size}" text-anchor="${anchor}"${extra}${cls.includes('fade') ? ph(delay) : ''}${MID && delay > MID_T && cls.includes('fade') ? ' opacity="0"' : ''}>${esc(str)}</text>`;
+
+// dense faint contribution-noise texture across the whole card
+function noise(p, w, h, seed, skip = [], step = 20, litRatio = 0.24) {
+  const rand = rnd(seed);
+  let out = '<g>';
+  for (let gy = 8; gy < h - 12; gy += step) for (let gx = 8; gx < w - 12; gx += step) {
+    if (skip.some(([sx, sy, sw, sh]) => gx > sx - step && gx < sx + sw && gy > sy - step && gy < sy + sh)) continue;
+    const r = rand();
+    if (r < litRatio) {
+      const shade = Math.floor(rand() * 3); // f0..f2, faint
+      const d = (rand() * 3.1).toFixed(2);
+      out += `<rect class="tw f${shade}" x="${gx}" y="${gy}" width="${step - 6}" height="${step - 6}" rx="3" style="animation-delay:-${d}s"${MID ? ` opacity="${(0.25 + rand() * 0.7).toFixed(2)}"` : ''}/>`;
+    } else if (r < 0.92) {
+      out += `<rect class="fe" x="${gx}" y="${gy}" width="${step - 6}" height="${step - 6}" rx="3" opacity="0.55"/>`;
+    }
+  }
+  return out + '</g>';
+}
+// richer border: inner hairline + accent corner square clusters
+function chrome(p, w, h) {
+  let out = `<rect x="7" y="7" width="${w - 14}" height="${h - 14}" rx="13" fill="none" stroke="${p.accent}" stroke-opacity="0.28" stroke-width="1.5"/>`;
+  const corners = [[14, 14, 1, 1], [w - 14, 14, -1, 1], [14, h - 14, 1, -1], [w - 14, h - 14, -1, -1]];
+  corners.forEach(([cx, cy, dx, dy], ci) => {
+    out += sq(cx - 6, cy - 6, 12, 'fa', 'pop', 0.15 + ci * 0.12, 3, ' filter="url(#glow)"');
+    out += sq(cx - 5 + dx * 19, cy - 5, 10, 'f4', 'pop', 0.3 + ci * 0.12, 3);
+    out += sq(cx - 5, cy - 5 + dy * 19, 10, 'f4', 'pop', 0.42 + ci * 0.12, 3);
+    out += sq(cx - 4 + dx * 35, cy - 4, 8, 'f2', 'pop', 0.54 + ci * 0.12, 2);
+    out += sq(cx - 4, cy - 4 + dy * 35, 8, 'f2', 'pop', 0.64 + ci * 0.12, 2);
+  });
+  // periodic light sweep across the whole card (static band in MID frame)
+  if (MID) out += `<g clip-path="url(#cardClip)"><rect x="${Math.round(w * 0.42)}" y="0" width="230" height="${h}" fill="url(#swG)"/></g>`;
+  else out += `<g clip-path="url(#cardClip)"><rect class="sweep" x="0" y="0" width="230" height="${h}" fill="url(#swG)" style="--sw:${w + 120}px"/></g>`;
+  return out;
+}
+// terminal heading: $ command + blinking cursor + square underline
+function termTitle(x, y, cmd, p, delay = 0.2) {
+  let out = sq(x, y - 15, 15, 'fg', 'pop', delay, 4, ' filter="url(#glow)"');
+  out += text(x + 27, y, '$', 21, 'accent bold fade', 'start', delay + 0.1);
+  out += text(x + 48, y, cmd, 21, 'bold fade', 'start', delay + 0.18);
+  const cw = 48 + cmd.length * 12.7 + 10;
+  out += MID
+    ? sq(x + cw, y - 15, 11, 'fa', '', 0, 2, ' filter="url(#glow)"')
+    : `<rect class="blink fa" x="${n1(x + cw)}" y="${y - 15}" width="11" height="17" rx="2" filter="url(#glow)"/>`;
+  const uw = Math.min(360, 60 + cmd.length * 12.7);
+  for (let i = 0; i * 17 < uw; i++) out += sq(x + i * 17, y + 12, 11, i < 4 ? 'fa' : i < 10 ? 'f4' : 'f2', 'pop', delay + 0.3 + i * 0.05, 3);
+  return out;
 }
 function sampleTag(w, p, label = 'Sample data') {
-  return text(w - 28, 34, label, 13, 'muted fade', 'end');
+  return text(w - 30, 40, label, 13, 'muted fade', 'end', 0.6);
 }
 
 // ---------- 5x7 pixel font ----------
@@ -92,22 +180,24 @@ const GLYPHS = {
   H: ['#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
   A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
   N: ['#...#', '##..#', '#.#.#', '#..##', '#...#', '#...#', '#...#'],
+  G: ['.###.', '#...#', '#....', '#.###', '#...#', '#...#', '.###.'],
+  '.': ['.....', '.....', '.....', '.....', '.....', '.##..', '.##..'],
 };
 
-// ---------- avatar -> 40x40 luminance grid ----------
+// ---------- avatar -> full-frame luminance grid (NO crop, whole photo) ----------
+const GRID = 56; // 56x56 so the full composition (face, glasses, bear pillow, hands) reads clearly
 async function avatarGrid() {
-  const { data: px, info } = await sharp(`${root}/${config.avatar}`)
-    .extract({ left: 195, top: 35, width: 575, height: 575 }) // tight face crop, hair to chin
-    .resize(40, 40).greyscale().raw().toBuffer({ resolveWithObject: true });
+  const { data: px } = await sharp(`${root}/${config.avatar}`)
+    .resize(GRID, GRID).greyscale().raw().toBuffer({ resolveWithObject: true });
   const vals = [...px].sort((a, b) => a - b);
-  const lo = vals[Math.floor(vals.length * 0.04)], hi = vals[Math.floor(vals.length * 0.96)];
+  const lo = vals[Math.floor(vals.length * 0.02)], hi = vals[Math.floor(vals.length * 0.98)];
   return [...px].map(v => Math.max(0, Math.min(1, (v - lo) / Math.max(1, hi - lo))));
 }
 const AVATAR = await avatarGrid();
 
 function vietnamMark(x, y, s) {
   // clean vector flag mark: red field, yellow star. No emoji.
-  const cx = x + s / 2, cy = y + s / 2, R = s * 0.32, r = R * 0.42;
+  const cx = x + s / 2, cy = y + s * 0.36, R = s * 0.30, r = R * 0.42;
   let pts = '';
   for (let i = 0; i < 10; i++) {
     const rad = i % 2 ? r : R, a = -Math.PI / 2 + i * Math.PI / 5;
@@ -118,51 +208,90 @@ function vietnamMark(x, y, s) {
 
 // ---------- cards ----------
 function headerCard(p, mode) {
-  const W = 1280, H = 420, rand = rnd(42);
-  let body = '';
-  // background: empty contribution squares
-  for (let gy = 0; gy < 21; gy++) for (let gx = 0; gx < 64; gx++) {
-    const x = 10 + gx * 20, y = 10 + gy * 20;
-    if (x < 470 && y < 410) continue; // photo zone
-    const lit = rand() < 0.16;
-    body += sq(x, y, 14, lit ? p.shades[1 + Math.floor(rand() * 3)] : p.empty, lit ? 'pop' : '', rand() * 2.2, 3);
+  const W = 1280, H = 468;
+  let body = noise(p, W, H, 42, [[24, 4, 464, 460]], 20, 0.30);
+  // portrait frame + corner clusters
+  body += `<rect x="28" y="10" width="452" height="448" rx="16" fill="none" stroke="${p.accent}" stroke-opacity="0.55" stroke-width="2.5"/>`;
+  body += `<rect x="35" y="17" width="438" height="434" rx="13" fill="none" stroke="${p.accent}" stroke-opacity="0.22" stroke-width="1.5"/>`;
+  // photo: FULL frame (no crop) as 56x56 rounded squares, 7 orange shades,
+  // flipped per mode, diagonal ripple pop-in, glow on the brightest squares.
+  // Dark background pixels become empty/faint squares in BOTH modes so the
+  // subject (face, glasses, bear pillow, hands) pops off the card.
+  const pitch = 436 / GRID, cell = pitch - 0.6, ox = 36, oy = 16;
+  for (let i = 0; i < GRID * GRID; i++) {
+    const gx = i % GRID, gy = Math.floor(i / GRID), lum = AVATAR[i];
+    const delay = 0.25 + (gx + gy) * 0.016;
+    if (lum < 0.13) {
+      body += sq(ox + gx * pitch, oy + gy * pitch, cell, 'fe', 'pop', delay, 1.8, ' opacity="0.45"');
+      continue;
+    }
+    const t = mode === 'dark' ? Math.pow(lum, 0.78) : 1 - Math.pow(lum, 0.78);
+    const idx = Math.max(0, Math.min(6, Math.round(t * 6)));
+    body += sq(ox + gx * pitch, oy + gy * pitch, cell, `f${idx}`, 'pop',
+      delay, 1.8, idx >= 5 ? ' filter="url(#glow)"' : '');
   }
-  // photo: 40x40 rounded squares, 7 orange shades, flipped per mode
-  const cell = 9.4, gap = 0.6, ox = 44, oy = 22;
-  for (let i = 0; i < 1600; i++) {
-    const gx = i % 40, gy = Math.floor(i / 40), lum = AVATAR[i];
-    const idx = mode === 'dark' ? Math.round(lum * 6) : 6 - Math.round(lum * 6);
-    body += sq(ox + gx * (cell + gap), oy + gy * (cell + gap), cell, p.shades[idx], 'pop', (gx + gy) * 0.012, 2.4);
-  }
-  // name in pixel font, squares light up left to right
-  const name = config.displayName, cs = 15, cg = 4, nx = 520, ny = 92;
+  // name in pixel font over the noise: glow layer + gradient square + hot core,
+  // lighting left to right; empty cells stay as faint contribution squares
+  const name = config.displayName, cs = 16, cg = 3.5, nx = 528, ny = 112;
+  body += text(nx, ny - 26, '$ whoami', 17, 'muted fade', 'start', 0.5);
   [...name].forEach((ch, li) => {
     GLYPHS[ch].forEach((row, ry) => [...row].forEach((c, rx) => {
-      const x = nx + (li * 6 + rx) * (cs + cg), y = ny + ry * (cs + cg);
-      if (c === '#') body += sq(x, y, cs, p.accent, 'pop', 0.35 + (li * 6 + rx) * 0.045, 3.5);
-      else body += sq(x, y, cs, p.empty, '', 0, 3.5);
+      const col = li * 6 + rx;
+      const x = nx + col * (cs + cg), y = ny + ry * (cs + cg);
+      const delay = 0.7 + col * 0.055 + ry * 0.03;
+      if (c === '#') {
+        body += sq(x - 4.5, y - 4.5, cs + 9, 'fa', 'pop', delay, 6, ' opacity="0.30" filter="url(#glowBig)"');
+        body += sq(x, y, cs, 'fg', 'pop', delay, 3.5, ' filter="url(#glow)"');
+        body += sq(x + cs * 0.3, y + cs * 0.3, cs * 0.4, 'fh', 'pop', delay + 0.12, 2);
+      } else {
+        body += sq(x, y, cs, 'fe', '', 0, 3.5, ' opacity="0.8"');
+      }
     }));
   });
-  const roleY = ny + 7 * (cs + cg) + 52;
-  wrap(config.role, 46).slice(0,2).forEach((line,li)=>{ body += text(nx, roleY + li*30, line, 21, 'fade', 'start', 1.5 + li*0.2); });
-  body += vietnamMark(nx, roleY + 48, 34);
-  body += text(nx + 46, roleY + 73, `${config.location}  ·  github.com/${config.username}`, 20, 'muted fade', 'start', 1.8);
+  const roleY = ny + 7 * (cs + cg) + 54;
+  wrap(config.role, 44).slice(0, 2).forEach((line, li) => {
+    body += text(nx, roleY + li * 31, (li === 0 ? '> ' : '  ') + line, 21, 'fade', 'start', 2.5 + li * 0.25);
+  });
+  body += vietnamMark(nx, roleY + 52, 36);
+  body += text(nx + 50, roleY + 79, `${config.location}  ·  github.com/${config.username}`, 20, 'muted fade', 'start', 3.0);
+  // live-data chips row: real numbers, square bullets
+  const chips = [`${data.stats.commits} commits`, `${data.stats.repos} repos`, `${data.stats.stars} stars`];
+  let chipX = nx;
+  chips.forEach((chip, i) => {
+    const cw = chip.length * 11.5 + 44;
+    body += `<g class="flip"${ph(3.2 + i * 0.22)}${MID && 3.2 + i * 0.22 > MID_T ? ' opacity="0.13"' : ''}>`
+      + `<rect x="${chipX}" y="${roleY + 104}" width="${cw}" height="38" rx="10" fill="${p.bg}" fill-opacity="0.55" stroke="${p.accent}" stroke-opacity="0.6" stroke-width="1.8"/>`
+      + sq(chipX + 13, roleY + 116, 13, 'fg', '', 0, 3.5, ' filter="url(#glow)"')
+      + text(chipX + 36, roleY + 129, chip, 17, 'bold') + '</g>';
+    chipX += cw + 16;
+  });
+  body += chrome(p, W, H);
   return svgDoc(W, H, p, body);
 }
 
 function aboutCard(p) {
-  const W = 1280, rowH = 64, H = 92 + config.about.length * rowH + 18;
-  let body = title(40, 52, '$ git log --graph --oneline', p);
-  const x = 74, y0 = 104, len = (config.about.length - 1) * rowH;
+  const W = 1280, rowH = 66, H = 104 + config.about.length * rowH + 22;
+  let body = noise(p, W, H, 11, [], 24, 0.20);
+  body += termTitle(40, 54, 'git log --graph --oneline', p);
+  const x = 76, y0 = 118, len = (config.about.length - 1) * rowH;
+  body += `<line x1="${x}" y1="${y0}" x2="${x}" y2="${y0 + len}" stroke="${p.accent}" stroke-width="7" stroke-opacity="0.30" filter="url(#glowBig)"/>`;
   body += `<line x1="${x}" y1="${y0}" x2="${x}" y2="${y0 + len}" stroke="${p.accent}" stroke-width="3" stroke-dasharray="${len}" style="--len:${len};animation:drawLine ${LOOP}s ease-in-out infinite"/>`;
+  const rand = rnd(99);
   config.about.forEach((c, i) => {
-    const y = y0 + i * rowH;
+    const y = y0 + i * rowH, d = 0.55 + i * 0.42;
     const hash = createHash('sha1').update(c.message).digest('hex').slice(0, 7);
-    body += sq(x - 8, y - 8, 16, i === 0 ? p.accent : p.shades[3], 'pop', 0.4 + i * 0.35, 4);
-    body += text(x + 34, y + 2, hash, 19, 'accent bold fade', 'start', 0.5 + i * 0.35);
-    body += text(x + 140, y + 2, c.message + (i === 0 ? '  (HEAD -> main)' : ''), 20, 'fade', 'start', 0.55 + i * 0.35);
-    body += text(x + 140, y + 28, c.detail, 16, 'muted fade', 'start', 0.65 + i * 0.35);
+    body += sq(x - 11, y - 11, 22, i === 0 ? 'fg' : 'f4', 'pop', d, 5, ' filter="url(#glow)"');
+    body += sq(x - 4, y - 4, 8, 'fh', 'pop', d + 0.15, 2);
+    body += text(x + 38, y + 2, hash, 19, 'accent bold fade', 'start', d + 0.12, ' filter="url(#glow)"');
+    body += text(x + 146, y + 2, c.message + (i === 0 ? '  (HEAD -> main)' : ''), 20, 'fade', 'start', d + 0.2);
+    body += text(x + 146, y + 29, c.detail, 16, 'muted fade', 'start', d + 0.32);
+    // mini contribution strip decorating each row's right side
+    for (let k = 0; k < 14; k++) {
+      const lit = rand() < 0.45;
+      body += sq(1010 + k * 17, y - 8, 12, lit ? `f${2 + Math.floor(rand() * 4)}` : 'fe', 'pop', d + 0.3 + k * 0.05, 3);
+    }
   });
+  body += chrome(p, W, H);
   return svgDoc(W, H, p, body);
 }
 
@@ -171,85 +300,111 @@ function iconPath(slug) {
   const icon = simpleIcons[key] || Object.values(simpleIcons).find(i => i.slug === slug);
   return icon ? { path: icon.path, hex: '#' + icon.hex } : null;
 }
-function logo(x, y, size, slug, p) {
+function logo(x, y, size, slug, p, glowIt = true) {
   const icon = iconPath(slug);
   if (!icon) { // simple line icon fallback: square with dot
     return `<g stroke="${p.accent}" stroke-width="2.4" fill="none"><rect x="${x + 4}" y="${y + 4}" width="${size - 8}" height="${size - 8}" rx="6"/><circle cx="${x + size / 2}" cy="${y + size / 2}" r="4" fill="${p.accent}"/></g>`;
   }
   const s = size / 24;
-  const fill = ['#000000','#010101','#181717','#24292f'].includes(icon.hex.toLowerCase()) ? p.text : icon.hex;
-  return `<g transform="translate(${x} ${y}) scale(${s})"><path d="${icon.path}" fill="${fill}"/></g>`;
+  const fill = ['#000000', '#010101', '#181717', '#24292f'].includes(icon.hex.toLowerCase()) ? p.text : icon.hex;
+  return `<g transform="translate(${x} ${y}) scale(${s})"${glowIt ? ' filter="url(#glow)"' : ''}><path d="${icon.path}" fill="${fill}"/></g>`;
 }
 
 function stackCard(p) {
-  const W = 1280, cols = 8, tileW = (W - 80 - (cols - 1) * 16) / cols, tileH = 118;
-  const rows = Math.ceil(config.stack.length / cols), H = 96 + rows * (tileH + 16) + 12;
-  let body = title(40, 52, 'Stack', p);
+  const W = 1280, cols = 8, tileW = (W - 80 - (cols - 1) * 16) / cols, tileH = 122;
+  const rows = Math.ceil(config.stack.length / cols), H = 108 + rows * (tileH + 16) + 18;
+  let body = noise(p, W, H, 23, [], 24, 0.18);
+  body += termTitle(40, 54, 'ls stack/', p);
   config.stack.forEach((t, i) => {
-    const x = 40 + (i % cols) * (tileW + 16), y = 80 + Math.floor(i / cols) * (tileH + 16);
-    body += `<g class="flip" style="animation-delay:${(0.3 + i * 0.14).toFixed(2)}s">`
-      + `<rect x="${x}" y="${y}" width="${tileW}" height="${tileH}" rx="14" fill="${p.bg}" stroke="${p.border}" stroke-width="2"/>`
-      + logo(x + tileW / 2 - 21, y + 16, 42, t.icon, p)
-      + text(x + tileW / 2, y + tileH - 18, t.name, 16, 'bold', 'middle') + '</g>';
+    const x = 40 + (i % cols) * (tileW + 16), y = 92 + Math.floor(i / cols) * (tileH + 16);
+    const d = 0.45 + i * 0.16;
+    body += `<clipPath id="tile${i}"><rect x="${n1(x)}" y="${y}" width="${n1(tileW)}" height="${tileH}" rx="14"/></clipPath>`;
+    body += `<g class="flip"${ph(d)}${MID && d > MID_T ? ' opacity="0.13"' : ''}>`
+      + `<rect x="${n1(x)}" y="${y}" width="${n1(tileW)}" height="${tileH}" rx="14" fill="${p.bg}" fill-opacity="0.72" stroke="${p.accent}" stroke-opacity="0.45" stroke-width="1.8"/>`
+      + sq(x + 9, y + 9, 9, 'fa', '', 0, 2.5, ' opacity="0.85"')
+      + sq(x + tileW - 18, y + 9, 9, 'f3', '', 0, 2.5)
+      + logo(x + tileW / 2 - 23, y + 18, 46, t.icon, p)
+      + text(x + tileW / 2, y + tileH - 18, t.name, 16, 'bold', 'middle')
+      + (MID ? '' : `<g clip-path="url(#tile${i})"><rect class="shine" x="${n1(x)}" y="${y - 6}" width="34" height="${tileH + 12}" fill="${p.hot}" opacity="0" style="--sh:${Math.round(tileW + 70)}px;animation-delay:${(i * 0.35 - LOOP).toFixed(2)}s"/></g>`)
+      + '</g>';
   });
+  body += chrome(p, W, H);
   return svgDoc(W, H, p, body);
 }
 
 function statsCard(p) {
-  const W = 630, H = 380;
+  const W = 630, H = 392;
   const items = [
     ['Commits', data.stats.commits], ['Pull requests', data.stats.pullRequests],
     ['Issues', data.stats.issues], ['Stars', data.stats.stars],
     ['Repos', data.stats.repos], ['Followers', data.stats.followers],
   ];
-  let body = title(36, 52, 'GitHub stats', p);
+  let body = noise(p, W, H, 31, [], 24, 0.20);
+  body += termTitle(36, 54, 'gh stats', p);
   if (sampleAll) body += sampleTag(W, p);
-  const base = 318, maxH = 196, bw = 62, gap = (W - 72 - items.length * bw) / (items.length - 1);
+  const base = 322, bw = 64, gap = (W - 72 - items.length * bw) / (items.length - 1);
   const maxLog = Math.log10(Math.max(...items.map(i => i[1]), 10) + 1);
+  // baseline row of squares
+  for (let gx = 36; gx < W - 40; gx += 18) body += sq(gx, base + 4, 12, 'f2', 'pop', 0.5 + gx * 0.0012, 3);
   items.forEach(([label, v], i) => {
     const x = 36 + i * (bw + gap);
-    const blocks = Math.max(1, Math.round((Math.log10(v + 1) / maxLog) * 12));
+    const blocks = Math.max(1, Math.round((Math.log10(v + 1) / maxLog) * 11));
     for (let b = 0; b < blocks; b++) {
-      body += sq(x, base - (b + 1) * 17, bw, p.shades[Math.min(6, 2 + Math.floor(b / 2))], 'pop', 0.4 + i * 0.18 + b * 0.09, 4)
-        .replace(`width="${bw}" height="${bw}"`, `width="${bw}" height="13"`);
+      const top = b === blocks - 1;
+      body += rect(x, base - (b + 1) * 16, bw, 12.5, top ? 'fg' : `f${Math.min(6, 2 + Math.floor(b / 2))}`,
+        'pop', 0.5 + i * 0.22 + b * 0.11, 4, top ? ' filter="url(#glow)"' : '');
     }
-    body += text(x + bw / 2, base - blocks * 17 - 14, String(v), 22, 'bold accent fade', 'middle', 0.8 + i * 0.18);
-    const words = label.split(' ');
-    words.forEach((w, wi) => { body += text(x + bw / 2, base + 28 + wi * 20, w, 15, 'muted fade', 'middle', 0.9 + i * 0.18); });
+    body += sq(x + bw / 2 - 5, base - blocks * 16 - 38, 10, 'fh', 'pop', 0.9 + i * 0.22 + blocks * 0.11, 3, ' filter="url(#glow)"');
+    body += text(x + bw / 2, base - blocks * 16 - 14, String(v), 25, 'bold accent fade', 'middle',
+      1.0 + i * 0.22 + blocks * 0.11, ' filter="url(#glow)"');
+    label.split(' ').forEach((w, wi) => {
+      body += text(x + bw / 2, base + 40 + wi * 20, w, 15, 'muted fade', 'middle', 1.1 + i * 0.22);
+    });
   });
+  body += chrome(p, W, H);
   return svgDoc(W, H, p, body);
 }
 
 function languagesCard(p) {
-  const W = 630, H = 380;
-  let body = title(36, 52, 'Languages', p);
+  const W = 630, H = 392;
+  let body = noise(p, W, H, 37, [], 24, 0.20);
+  body += termTitle(36, 54, 'gh languages', p);
   if (sampleAll) body += sampleTag(W, p);
   const total = data.languages.reduce((a, l) => a + l.size, 0) || 1;
   const top = data.languages.slice(0, 6);
   const other = 100 - top.reduce((a, l) => a + Math.round(l.size / total * 100), 0);
   const slices = top.map(l => ({ name: l.name, pct: Math.round(l.size / total * 100), color: l.color || p.accent }));
   if (other > 0) slices.push({ name: 'Other', pct: other, color: p.muted });
-  // 10x10 grid, one square = 1%
-  const cell = 19, gap = 4, ox = 40, oy = 84;
+  // 10x10 mosaic, one square = 1%, filling in a diagonal wave
+  const cell = 20, gap = 4, ox = 40, oy = 92;
   let idx = 0;
   for (const s of slices) for (let k = 0; k < s.pct && idx < 100; k++, idx++) {
-    body += sq(ox + (idx % 10) * (cell + gap), oy + Math.floor(idx / 10) * (cell + gap), cell, s.color, 'pop', 0.3 + idx * 0.02, 4);
+    const gx = idx % 10, gy = Math.floor(idx / 10);
+    body += sq(ox + gx * (cell + gap), oy + gy * (cell + gap), cell, s.color, 'pop',
+      0.45 + (gx + gy) * 0.09, 4.5, k === 0 ? ' filter="url(#glow)"' : '');
+  }
+  while (idx < 100) { // rounding remainder stays as empty squares
+    const gx = idx % 10, gy = Math.floor(idx / 10);
+    body += sq(ox + gx * (cell + gap), oy + gy * (cell + gap), cell, 'fe', 'pop', 0.45 + (gx + gy) * 0.09, 4.5);
+    idx++;
   }
   slices.forEach((s, i) => {
-    const y = 116 + i * 38;
-    body += sq(330, y - 15, 17, s.color, 'pop', 0.6 + i * 0.15, 4);
-    body += text(358, y, `${s.name}  ${s.pct}%`, 18, 'fade', 'start', 0.7 + i * 0.15);
+    const y = 114 + i * 36, d = 0.8 + i * 0.2;
+    body += sq(336, y - 16, 18, s.color, 'pop', d, 4.5, ' filter="url(#glow)"');
+    body += text(364, y, s.name, 18, 'fade', 'start', d + 0.1);
+    body += text(W - 40, y, `${s.pct}%`, 18, 'bold accent fade', 'end', d + 0.18, ' filter="url(#glow)"');
   });
-  body += text(40, H - 26, 'Share of code in my own public repos', 14, 'muted fade', 'start', 1.4);
+  body += text(40, H - 24, 'Share of code in my own public repos', 14, 'muted fade', 'start', 2.2);
+  body += chrome(p, W, H);
   return svgDoc(W, H, p, body);
 }
 
 function streakCard(p) {
-  const W = 1280, H = 400;
+  const W = 1280, H = 412;
   const cal = data.calendar, weeks = cal.weeks;
-  let body = title(40, 52, 'Activity', p);
+  let body = noise(p, W, H, 41, [[36, 92, 1160, 176]], 24, 0.16);
+  body += termTitle(40, 54, 'gh contributions --year', p);
   if (cal.sample) body += sampleTag(W, p, 'Sample data - waiting for first Actions run');
-  // find longest streak span for the light-up sweep
   const flat = weeks.flatMap((w, wi) => w.map((c, di) => ({ c, wi, di })));
   let best = { start: 0, len: 0 }, runStart = 0, run = 0;
   flat.forEach((d, i) => {
@@ -257,34 +412,46 @@ function streakCard(p) {
     else run = 0;
   });
   const inStreak = new Set(Array.from({ length: best.len }, (_, k) => best.start + k));
-  const cell = 17, gap = 4.6, ox = 44, oy = 104;
+  const cell = 17.5, gap = 4.4, ox = 46, oy = 102;
   flat.forEach((d, i) => {
     const x = ox + d.wi * (cell + gap), y = oy + d.di * (cell + gap);
     const level = d.c === 0 ? -1 : Math.min(6, 1 + Math.floor(Math.log2(d.c + 1) * 1.6));
-    const fill = level < 0 ? p.empty : p.shades[level];
-    // richer motion: wave across weeks + streak days light up one by one, brighter
-    const delay = inStreak.has(i) ? 1.1 + (i - best.start) * 0.16 : (d.wi * 0.045 + d.di * 0.07);
-    body += sq(x, y, cell, inStreak.has(i) ? p.accent : fill, 'pop', delay, 3.5);
+    if (inStreak.has(i)) {
+      const delay = 1.5 + (i - best.start) * 0.15;
+      body += sq(x - 3, y - 3, cell + 6, 'fa', 'pop', delay, 5, ' opacity="0.35" filter="url(#glowBig)"');
+      body += sq(x, y, cell, 'fg', 'pop', delay, 4, ' filter="url(#glow)"');
+      body += sq(x + cell * 0.32, y + cell * 0.32, cell * 0.36, 'fh', 'pop', delay + 0.1, 2);
+    } else {
+      const delay = 0.4 + d.wi * 0.032 + d.di * 0.06;
+      body += sq(x, y, cell, level < 0 ? 'fe' : `f${level}`, 'pop', delay, 4,
+        level >= 5 ? ' filter="url(#glow)"' : '');
+    }
   });
-  const gy = oy + 7 * (cell + gap) + 40;
-  body += text(44, gy, `${cal.total.toLocaleString('en-US')} contributions in the last year`, 20, 'bold fade', 'start', 1.2);
-  body += text(620, gy, `Longest streak: ${cal.longestStreak} days`, 20, 'accent bold fade', 'start', 1.5);
-  body += text(44, gy + 34, 'Bright squares = the longest streak, lighting up day by day', 15, 'muted fade', 'start', 1.8);
-  // legend
-  body += text(1010, gy + 34, 'Less', 14, 'muted fade', 'start', 1.8);
-  p.shades.forEach((s, i) => { body += sq(1062 + i * 24, gy + 20, 17, s, 'pop', 1.6 + i * 0.1, 3.5); });
-  body += text(1062 + 7 * 24 + 6, gy + 34, 'More', 14, 'muted fade', 'start', 1.8);
+  const gy = oy + 7 * (cell + gap) + 52;
+  body += text(46, gy, `${cal.total.toLocaleString('en-US')}`, 30, 'bold accent fade', 'start', 2.4, ' filter="url(#glow)"');
+  body += text(46 + cal.total.toLocaleString('en-US').length * 19 + 22, gy, 'contributions in the last year', 19, 'fade', 'start', 2.55);
+  body += text(700, gy, `${cal.longestStreak} days`, 30, 'bold accent fade', 'start', 2.8, ' filter="url(#glow)"');
+  body += text(700 + `${cal.longestStreak} days`.length * 19 + 16, gy, 'longest streak', 19, 'fade', 'start', 2.95);
+  body += text(46, gy + 36, 'Bright trail = the longest streak, lighting up day by day', 15, 'muted fade', 'start', 3.2);
+  body += text(998, gy + 36, 'Less', 14, 'muted fade', 'start', 3.2);
+  p.shades.forEach((s, i) => { body += sq(1048 + i * 25, gy + 22, 18, `f${i}`, 'pop', 2.6 + i * 0.12, 4); });
+  body += text(1048 + 7 * 25 + 8, gy + 36, 'More', 14, 'muted fade', 'start', 3.2);
+  body += chrome(p, W, H);
   return svgDoc(W, H, p, body);
 }
 
 function projectsHeading(p) {
-  const W = 1280, H = 118, rand = rnd(7);
-  let body = '';
-  for (let gx = 0; gx < 64; gx++) {
-    if (rand() < 0.5) body += sq(10 + gx * 20, 14, 14, p.shades[1 + Math.floor(rand() * 4)], 'pop', rand() * 1.6, 3);
-    if (rand() < 0.5) body += sq(10 + gx * 20, H - 28, 14, p.shades[1 + Math.floor(rand() * 4)], 'pop', rand() * 1.6, 3);
+  const W = 1280, H = 128;
+  let body = noise(p, W, H, 7, [[430, 34, 420, 60]], 20, 0.34);
+  body += text(W / 2 - 196, 82, '$', 36, 'accent bold fade', 'middle', 0.4, ' filter="url(#glow)"');
+  body += text(W / 2 + 26, 82, 'ls projects/', 36, 'bold fade', 'middle', 0.55);
+  body += MID
+    ? sq(W / 2 + 196, 52, 16, 'fa', '', 0, 3, ' filter="url(#glow)"')
+    : `<rect class="blink fa" x="${W / 2 + 196}" y="52" width="16" height="28" rx="3" filter="url(#glow)"/>`;
+  for (let i = 0; i < 25; i++) {
+    body += sq(W / 2 - 212 + i * 17.5, 98, 12, i < 6 ? 'fa' : i < 15 ? 'f4' : 'f2', 'pop', 0.7 + i * 0.05, 3);
   }
-  body += text(W / 2, 74, 'Featured projects', 34, 'bold fade', 'middle', 0.4);
+  body += chrome(p, W, H);
   return svgDoc(W, H, p, body);
 }
 
@@ -295,46 +462,72 @@ function wrap(str, n) {
   if (cur.trim()) lines.push(cur.trim());
   return lines;
 }
-function projectCard(p, proj, i) {
-  const W = 630, H = 252;
-  let body = sq(36, 30, 16, p.accent, 'pop', 0.3 + i * 0.2, 4);
-  body += text(64, 46, proj.repo, 23, 'bold accent fade', 'start', 0.4 + i * 0.2);
-  wrap(proj.description, 52).slice(0, 3).forEach((line, li) => {
-    body += text(36, 92 + li * 27, line, 17, 'fade', 'start', 0.6 + i * 0.2 + li * 0.15);
+function cornerPixels(p, w, h, seedDelay) {
+  let out = '';
+  const clusters = [[20, 20, 1, 1], [w - 20, 20, -1, 1], [20, h - 20, 1, -1], [w - 20, h - 20, -1, -1]];
+  clusters.forEach(([cx, cy, dx, dy], ci) => {
+    out += sq(cx - 6, cy - 6, 12, 'fa', 'pop', seedDelay + ci * 0.1, 3, ' filter="url(#glow)"');
+    out += sq(cx - 5 + dx * 18, cy - 5, 10, 'f4', 'pop', seedDelay + 0.15 + ci * 0.1, 3);
+    out += sq(cx - 5, cy - 5 + dy * 18, 10, 'f4', 'pop', seedDelay + 0.25 + ci * 0.1, 3);
   });
-  const y = H - 44;
-  body += `<circle class="pop" cx="46" cy="${y - 6}" r="8" fill="${LANG_COLORS[proj.language] || p.accent}" style="animation-delay:${0.9 + i * 0.2}s"/>`;
-  body += text(64, y, proj.language, 16, 'fade', 'start', 1 + i * 0.2);
-  let tx = 210;
+  return out;
+}
+function projectCard(p, proj, i) {
+  const W = 630, H = 262, d0 = 0.35 + i * 0.22;
+  let body = noise(p, W, H, 53 + i * 6, [], 24, 0.20);
+  body += sq(38, 32, 17, 'fg', 'pop', d0, 4.5, ' filter="url(#glow)"');
+  body += text(68, 48, proj.repo, 23, 'bold accent fade', 'start', d0 + 0.15, ' filter="url(#glow)"');
+  body += text(W - 40, 48, `./${proj.name.toLowerCase()}`, 14, 'muted fade', 'end', d0 + 0.3);
+  wrap(proj.description, 52).slice(0, 3).forEach((line, li) => {
+    body += text(38, 96 + li * 28, line, 17, 'fade', 'start', d0 + 0.35 + li * 0.18);
+  });
+  const y = H - 46;
+  body += `<circle class="pulse" cx="48" cy="${y - 6}" r="8.5" fill="${LANG_COLORS[proj.language] || p.accent}" filter="url(#glow)"/>`;
+  body += text(68, y, proj.language, 16, 'fade', 'start', d0 + 0.9);
+  let tx = 216;
   for (const tag of proj.tags) {
-    const tw = tag.length * 10 + 26;
-    body += `<g class="flip" style="animation-delay:${(1.1 + i * 0.2).toFixed(2)}s"><rect x="${tx}" y="${y - 24}" width="${tw}" height="32" rx="16" fill="none" stroke="${p.accent}" stroke-width="2"/>${text(tx + tw / 2, y - 2, tag, 14, 'accent', 'middle')}</g>`;
+    const tw = tag.length * 10 + 28;
+    body += `<g class="flip"${ph(d0 + 1.05)}${MID && d0 + 1.05 > MID_T ? ' opacity="0.13"' : ''}>`
+      + `<rect x="${tx}" y="${y - 25}" width="${tw}" height="34" rx="17" fill="${p.accent}" fill-opacity="0.12" stroke="${p.accent}" stroke-width="2"/>`
+      + text(tx + tw / 2, y - 2, tag, 14, 'accent bold', 'middle') + '</g>';
     tx += tw + 12;
   }
+  body += cornerPixels(p, W, H, d0);
+  body += chrome(p, W, H);
   return svgDoc(W, H, p, body);
 }
 
 function linkButton(p, link, i) {
-  const W = 300, H = 96;
-  const body = `<g class="flip" style="animation-delay:${(0.3 + i * 0.18).toFixed(2)}s">`
-    + logo(26, 24, 48, link.icon, p)
-    + text(92, 46, link.label, 21, 'bold')
-    + text(92, 74, link.handle.length > 24 ? link.handle.slice(0, 23) + '...' : link.handle, 14, 'muted')
+  const W = 300, H = 100, d = 0.35 + i * 0.2;
+  let body = noise(p, W, H, 71 + i * 4, [[14, 14, 230, 72]], 20, 0.30);
+  body += `<clipPath id="linkClip"><rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="17"/></clipPath>`;
+  body += `<g class="flip"${ph(d)}${MID && d > MID_T ? ' opacity="0.13"' : ''}>`
+    + logo(27, 25, 50, link.icon, p)
+    + text(96, 48, link.label, 21, 'bold')
+    + text(96, 76, link.handle.includes('@gmail') ? link.handle.split('@')[0] : link.handle, 13, 'muted')
     + '</g>';
+  if (!MID) body += `<g clip-path="url(#linkClip)"><rect class="shine" x="0" y="-6" width="44" height="${H + 12}" fill="${p.hot}" opacity="0" style="--sh:${W + 90}px;animation-delay:${(i * 0.5 - LOOP).toFixed(2)}s"/></g>`;
+  body += chrome(p, W, H);
   return svgDoc(W, H, p, body);
 }
 
 function footerCard(p) {
-  const W = 1280, H = 168;
-  let body = text(40, 58, '$ git push origin main', 22, 'bold fade', 'start', 0.3);
-  const bw = 760, bx = 40, by = 82;
-  body += `<rect x="${bx}" y="${by}" width="${bw}" height="22" rx="6" fill="${p.empty}"/>`;
-  const seg = 24, sw = bw / seg;
+  const W = 1280, H = 176;
+  let body = noise(p, W, H, 83, [], 24, 0.20);
+  body += termTitle(40, 56, 'git push origin main', p, 0.3);
+  const bw = 800, bx = 40, by = 92;
+  body += `<rect x="${bx}" y="${by}" width="${bw}" height="24" rx="7" fill="${p.empty}"/>`;
+  const seg = 28, sw = bw / seg;
   for (let i = 0; i < seg; i++) {
-    body += `<rect class="pop" x="${bx + i * sw + 2}" y="${by + 3}" width="${sw - 4}" height="16" rx="3" fill="${p.shades[2 + Math.floor(i / 6)]}" style="animation-delay:${(0.5 + i * 0.09).toFixed(2)}s"/>`;
+    const head = i === seg - 1;
+    body += rect(bx + i * sw + 2, by + 3.5, sw - 4, 17, head ? 'fh' : `f${2 + Math.floor(i / 6)}`,
+      'pop', 0.7 + i * 0.1, 3.5, head ? ' filter="url(#glowBig)"' : i > seg - 5 ? ' filter="url(#glow)"' : '');
   }
-  body += text(bx + bw + 28, by + 18, '100%', 20, 'accent bold fade', 'start', 2.6);
-  body += text(40, 142, 'Everything up-to-date. Thanks for stopping by.', 18, 'muted fade', 'start', 2.9);
+  body += text(bx + bw + 30, by + 20, '100%', 23, 'accent bold fade', 'start', 3.6, ' filter="url(#glow)"');
+  body += sq(bx + bw + 118, by + 3, 18, 'fg', 'pop', 3.8, 4.5, ' filter="url(#glow)"');
+  body += sq(bx + bw + 123, by + 8, 8, 'fh', 'pop', 3.95, 2);
+  body += text(40, 152, 'Everything up-to-date. Thanks for stopping by.', 18, 'muted fade', 'start', 4.1);
+  body += chrome(p, W, H);
   return svgDoc(W, H, p, body);
 }
 
@@ -361,9 +554,10 @@ function sampleData() {
 }
 
 // ---------- write cards + README ----------
-await mkdir(`${root}/profile/cards`, { recursive: true });
+const outDir = MID ? 'profile/cards-mid' : 'profile/cards';
+await mkdir(`${root}/${outDir}`, { recursive: true });
 const builders = [
-  ['header', (p, m) => headerCard(p, m), 'DUYZOZ - builder of automation tools, desktop apps and reverse-engineering projects, Vietnam'],
+  ['header', (p, m) => headerCard(p, m), 'NG.DUY - builder of automation tools, desktop apps and reverse-engineering projects, Vietnam'],
   ['about', p => aboutCard(p), 'About, shown as a git log'],
   ['stack', p => stackCard(p), 'Tech stack'],
   ['stats', p => statsCard(p), 'GitHub stats'],
@@ -376,24 +570,26 @@ const builders = [
 ];
 for (const [name, build] of builders) {
   for (const mode of ['dark', 'light']) {
-    await writeFile(`${root}/profile/cards/${name}-${mode}.svg`, build(PALETTES[mode], mode));
+    await writeFile(`${root}/${outDir}/${name}-${mode}.svg`, build(PALETTES[mode], mode));
   }
 }
-const pic = (name, alt, width) =>
-  `<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/${name}-dark.svg"><img src="profile/cards/${name}-light.svg" width="${width}" alt="${esc(alt)}"></picture>`;
-const altOf = name => builders.find(b => b[0] === name)[2];
-const readme = [
-  pic('header', altOf('header'), '100%'), '',
-  pic('about', altOf('about'), '100%'), '',
-  pic('stack', altOf('stack'), '100%'), '',
-  pic('stats', altOf('stats'), '49%') + ' ' + pic('languages', altOf('languages'), '49%'), '',
-  pic('streak', altOf('streak'), '100%'), '',
-  pic('projects-heading', altOf('projects-heading'), '100%'), '',
-  ...config.projects.map((proj, i) =>
-    `<a href="https://github.com/${proj.repo}">${pic(`project-${i + 1}`, altOf(`project-${i + 1}`), '49%')}</a>` + (i % 2 ? '\n' : ' ')),
-  '',
-  config.links.map((link, i) => `<a href="${link.url}">${pic(`link-${i + 1}`, altOf(`link-${i + 1}`), '23%')}</a>`).join(' '), '',
-  pic('footer', altOf('footer'), '100%'), '',
-].join('\n');
-await writeFile(`${root}/README.md`, readme);
-console.log(`Rendered ${builders.length * 2} SVGs + README.md${sampleAll ? ' (SAMPLE DATA)' : ''}${data.calendar.sample ? ' (calendar: sample)' : ''}`);
+if (!MID) {
+  const pic = (name, alt, width) =>
+    `<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/${name}-dark.svg"><img src="profile/cards/${name}-light.svg" width="${width}" alt="${esc(alt)}"></picture>`;
+  const altOf = name => builders.find(b => b[0] === name)[2];
+  const readme = [
+    pic('header', altOf('header'), '100%'), '',
+    pic('about', altOf('about'), '100%'), '',
+    pic('stack', altOf('stack'), '100%'), '',
+    pic('stats', altOf('stats'), '49%') + ' ' + pic('languages', altOf('languages'), '49%'), '',
+    pic('streak', altOf('streak'), '100%'), '',
+    pic('projects-heading', altOf('projects-heading'), '100%'), '',
+    ...config.projects.map((proj, i) =>
+      `<a href="https://github.com/${proj.repo}">${pic(`project-${i + 1}`, altOf(`project-${i + 1}`), '49%')}</a>` + (i % 2 ? '\n' : ' ')),
+    '',
+    config.links.map((link, i) => `<a href="${link.url}">${pic(`link-${i + 1}`, altOf(`link-${i + 1}`), '23%')}</a>`).join(' '), '',
+    pic('footer', altOf('footer'), '100%'), '',
+  ].join('\n');
+  await writeFile(`${root}/README.md`, readme);
+}
+console.log(`Rendered ${builders.length * 2} SVGs${MID ? ' (MID-BUILD frame -> profile/cards-mid)' : ' + README.md'}${sampleAll ? ' (SAMPLE DATA)' : ''}${data.calendar.sample ? ' (calendar: sample)' : ''}`);
