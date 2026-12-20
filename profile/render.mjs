@@ -575,7 +575,7 @@ for (const [name, build] of builders) {
 }
 if (!MID) {
   const pic = (name, alt, width) =>
-    `<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/${name}-dark.svg"><img src="profile/cards/${name}-light.svg" width="${width}" alt="${esc(alt)}"></picture>`;
+    `<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/${name}-dark.svg?v=2"><img src="profile/cards/${name}-light.svg?v=2" width="${width}" alt="${esc(alt)}"></picture>`;
   const altOf = name => builders.find(b => b[0] === name)[2];
   const readme = [
     pic('header', altOf('header'), '100%'), '',
