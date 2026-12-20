@@ -1,0 +1,22 @@
+<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/header-dark.svg"><img src="profile/cards/header-light.svg" width="100%" alt="DUYZOZ - builder of automation tools, desktop apps and reverse-engineering projects, Vietnam"></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/about-dark.svg"><img src="profile/cards/about-light.svg" width="100%" alt="About, shown as a git log"></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/stack-dark.svg"><img src="profile/cards/stack-light.svg" width="100%" alt="Tech stack"></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/stats-dark.svg"><img src="profile/cards/stats-light.svg" width="49%" alt="GitHub stats"></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/languages-dark.svg"><img src="profile/cards/languages-light.svg" width="49%" alt="Language mix"></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/streak-dark.svg"><img src="profile/cards/streak-light.svg" width="100%" alt="Contribution activity and longest streak"></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/projects-heading-dark.svg"><img src="profile/cards/projects-heading-light.svg" width="100%" alt="Featured projects"></picture>
+
+<a href="https://github.com/duyzoz/AUTO-QUEST"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/project-1-dark.svg"><img src="profile/cards/project-1-light.svg" width="49%" alt="duyzoz/AUTO-QUEST: Discord Quests automation as a pure-web PWA. Token stays in the browser, no Electron, no proxy."></picture></a> 
+<a href="https://github.com/duyzoz/Smail-Wolf-M3-Pro"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/project-2-dark.svg"><img src="profile/cards/project-2-light.svg" width="49%" alt="duyzoz/Smail-Wolf-M3-Pro: Remade mouse driver as a light Rust + Tauri desktop app with full HID protocol support."></picture></a>
+
+<a href="https://github.com/duyzoz/Focus-Wind-Tauri"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/project-3-dark.svg"><img src="profile/cards/project-3-light.svg" width="49%" alt="duyzoz/Focus-Wind-Tauri: Tauri v2 port of Focus-Wind with full feature parity, 26 bugs fixed, tuned for weak PCs."></picture></a> 
+<a href="https://github.com/duyzoz/OpenNOW-ORC"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/project-4-dark.svg"><img src="profile/cards/project-4-light.svg" width="49%" alt="duyzoz/OpenNOW-ORC: Vietnamese remake of the OpenNOW GeForce NOW client with OCR overlay translation."></picture></a>
+
+
+<a href="https://www.tiktok.com/@duyvibecoding"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-1-dark.svg"><img src="profile/cards/link-1-light.svg" width="23%" alt="TikTok: @duyvibecoding"></picture></a> <a href="https://github.com/duyzoz"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-2-dark.svg"><img src="profile/cards/link-2-light.svg" width="23%" alt="GitHub: @duyzoz"></picture></a> <a href="https://www.facebook.com/profile.php?id=100094384928226"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-3-dark.svg"><img src="profile/cards/link-3-light.svg" width="23%" alt="Facebook: Nguyen Duy"></picture></a> <a href="mailto:duyzozz282010@gmail.com"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-4-dark.svg"><img src="profile/cards/link-4-light.svg" width="23%" alt="Email: duyzozz282010@gmail.com"></picture></a>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/footer-dark.svg"><img src="profile/cards/footer-light.svg" width="100%" alt="git push origin main - everything up-to-date"></picture>
