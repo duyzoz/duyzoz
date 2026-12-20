@@ -36,7 +36,7 @@ const PALETTES = {
     shades: ['#ffe0b8', '#ffc98a', '#ffae54', '#ff8f24', '#f96d08', '#e8590c', '#c2410c'],
   },
 };
-const LOOP = 12; // seconds: build ~0-4s, hold, clear ~11s, rebuild
+const LOOP = 8; // seconds: build ~0-4s, hold, clear ~11s, rebuild
 
 // ---------- font: JetBrains Mono subset to printable ASCII, embedded ----------
 async function fontCss() {
@@ -74,20 +74,20 @@ text{font-family:'JBM',ui-monospace,monospace;fill:${p.text}}
 .muted{fill:${p.muted}} .accent{fill:${p.accent}} .soft{fill:${p.accentSoft}} .bold{font-weight:700}
 .fe{fill:${p.empty}} .fa{fill:${p.accent}} .fs{fill:${p.accentSoft}} .fh{fill:${p.hot}} .fg{fill:url(#ag)}
 ${p.shades.map((s, i) => `.f${i}{fill:${s}}`).join(' ')}
-@keyframes pop{0%{opacity:.08;transform:scale(.3)}9%{opacity:1;transform:scale(1.22)}15%,90%{opacity:1;transform:scale(1)}97%,100%{opacity:.08;transform:scale(.3)}}
-@keyframes fadeUp{0%{opacity:0;transform:translateY(12px)}11%,90%{opacity:1;transform:translateY(0)}97%,100%{opacity:0;transform:translateY(12px)}}
+@keyframes pop{0%{opacity:.05;transform:scale(.25)}10%{opacity:1;transform:scale(1.25)}18%,72%{opacity:1;transform:scale(1)}88%,100%{opacity:.05;transform:scale(.25)}}
+@keyframes fadeUp{0%{opacity:0;transform:translateY(14px)}14%,72%{opacity:1;transform:translateY(0)}88%,100%{opacity:0;transform:translateY(14px)}}
 @keyframes drawLine{0%{stroke-dashoffset:var(--len)}26%,90%{stroke-dashoffset:0}97%,100%{stroke-dashoffset:var(--len)}}
-@keyframes flipIn{0%{opacity:0;transform:rotateX(88deg) scale(.92)}14%{opacity:1;transform:rotateX(-8deg) scale(1.03)}19%,90%{opacity:1;transform:rotateX(0) scale(1)}97%,100%{opacity:0;transform:rotateX(88deg) scale(.92)}}
-@keyframes twinkle{0%,100%{opacity:.22}50%{opacity:.95}}
+@keyframes flipIn{0%{opacity:0;transform:rotateX(88deg) scale(.92)}16%{opacity:1;transform:rotateX(-8deg) scale(1.04)}22%,72%{opacity:1;transform:rotateX(0) scale(1)}88%,100%{opacity:0;transform:rotateX(88deg) scale(.92)}}
+@keyframes twinkle{0%,100%{opacity:.12}50%{opacity:1}}
 @keyframes blink{0%,55%{opacity:1}56%,100%{opacity:0}}
-@keyframes sweep{0%,46%{transform:translateX(-340px);opacity:0}54%{opacity:1}80%,100%{transform:translateX(var(--sw));opacity:0}}
+@keyframes sweep{0%{transform:translateX(-340px);opacity:0}8%{opacity:1}42%{transform:translateX(var(--sw));opacity:0}50%{transform:translateX(-340px);opacity:0}58%{opacity:1}92%,100%{transform:translateX(var(--sw));opacity:0}}
 @keyframes shine{0%,58%{transform:translateX(-90px) skewX(-18deg);opacity:0}66%{opacity:.55}88%,100%{transform:translateX(var(--sh));opacity:0}}
 @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.45)}}
 @keyframes glowPulse{0%,100%{opacity:.45}50%{opacity:1}}
 .pop{transform-box:fill-box;transform-origin:center;animation:pop ${LOOP}s ease-in-out infinite}
 .fade{animation:fadeUp ${LOOP}s ease-in-out infinite}
 .flip{transform-box:fill-box;transform-origin:center;animation:flipIn ${LOOP}s ease-in-out infinite}
-.tw{animation:twinkle 3.1s ease-in-out infinite alternate}
+.tw{animation:twinkle 1.9s ease-in-out infinite alternate}
 .blink{animation:blink 1.1s steps(1) infinite}
 .sweep{animation:sweep ${LOOP}s ease-in-out infinite}
 .shine{animation:shine ${LOOP}s ease-in-out infinite}
@@ -574,7 +574,7 @@ for (const [name, build] of builders) {
 }
 if (!MID) {
   const pic = (name, alt, width) =>
-    `<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/${name}-dark.svg?v=3"><img src="profile/cards/${name}-light.svg?v=3" width="${width}" alt="${esc(alt)}"></picture>`;
+    `<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/${name}-dark.svg?v=4"><img src="profile/cards/${name}-light.svg?v=4" width="${width}" alt="${esc(alt)}"></picture>`;
   const altOf = name => builders.find(b => b[0] === name)[2];
   const readme = [
     pic('header', altOf('header'), '100%'), '',
