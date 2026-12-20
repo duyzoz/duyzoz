@@ -1,4 +1,4 @@
-<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/header-dark.svg"><img src="profile/cards/header-light.svg" width="100%" alt="DUYZOZ - builder of automation tools, desktop apps and reverse-engineering projects, Vietnam"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/header-dark.svg"><img src="profile/cards/header-light.svg" width="100%" alt="NG.DUY - builder of automation tools, desktop apps and reverse-engineering projects, Vietnam"></picture>
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/about-dark.svg"><img src="profile/cards/about-light.svg" width="100%" alt="About, shown as a git log"></picture>
 
