@@ -15,7 +15,7 @@ import subsetFont from 'subset-font';
 
 const root = dirname(fileURLToPath(import.meta.url)) + '/..';
 const MID = process.env.PROFILE_MID === '1';
-const MID_T = 1.45; // seconds into the build phase for the mid frame
+const MID_T = 1.7; // raw delay units (=0.43s scaled) for the mid-build frame
 const config = JSON.parse(await readFile(`${root}/profile/config.json`, 'utf8'));
 let data;
 try { data = JSON.parse(await readFile(`${root}/profile/data/github.json`, 'utf8')); }
@@ -36,7 +36,7 @@ const PALETTES = {
     shades: ['#ffe0b8', '#ffc98a', '#ffae54', '#ff8f24', '#f96d08', '#e8590c', '#c2410c'],
   },
 };
-const LOOP = 8; // seconds: build ~0-4s, hold, clear ~11s, rebuild
+const LOOP = 5.5; // seconds: dense build ~0-1.5s, alive hold, quick clear, seamless rebuild
 
 // ---------- font: JetBrains Mono subset to printable ASCII, embedded ----------
 async function fontCss() {
@@ -54,8 +54,10 @@ const FONT_CSS = await fontCss();
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const rnd = seed => { let s = seed; return () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; }; };
 const n1 = v => Math.round(v * 10) / 10;
-// phase offset: negative delay so each element's build moment repeats every loop
-const ph = offset => ` style="animation-delay:${(offset - LOOP).toFixed(2)}s"`;
+// phase offset: negative delay so each element's build moment repeats every loop.
+// Raw offsets (authored up to ~4.1) are compressed x0.25 so every cascade
+// starts within ~1.0s and finishes by ~1.5s; all cards share this rhythm.
+const ph = offset => ` style="animation-delay:${(offset * 0.25 - LOOP).toFixed(3)}s"`;
 const midDim = (cls, delay) => MID && delay > MID_T && /(pop|flip|fade)/.test(cls) ? ' opacity="0.13"' : '';
 // perf: animate one wrapper group instead of every square inside it
 const group = (cls, delay, inner) => `<g class="${cls}"${ph(delay)}${MID && delay > MID_T ? ' opacity="0.13"' : ''}>${inner}</g>`;
@@ -74,27 +76,29 @@ text{font-family:'JBM',ui-monospace,monospace;fill:${p.text}}
 .muted{fill:${p.muted}} .accent{fill:${p.accent}} .soft{fill:${p.accentSoft}} .bold{font-weight:700}
 .fe{fill:${p.empty}} .fa{fill:${p.accent}} .fs{fill:${p.accentSoft}} .fh{fill:${p.hot}} .fg{fill:url(#ag)}
 ${p.shades.map((s, i) => `.f${i}{fill:${s}}`).join(' ')}
-@keyframes pop{0%{opacity:.05;transform:scale(.25)}10%{opacity:1;transform:scale(1.25)}18%,72%{opacity:1;transform:scale(1)}88%,100%{opacity:.05;transform:scale(.25)}}
-@keyframes fadeUp{0%{opacity:0;transform:translateY(14px)}14%,72%{opacity:1;transform:translateY(0)}88%,100%{opacity:0;transform:translateY(14px)}}
-@keyframes drawLine{0%{stroke-dashoffset:var(--len)}26%,90%{stroke-dashoffset:0}97%,100%{stroke-dashoffset:var(--len)}}
-@keyframes flipIn{0%{opacity:0;transform:rotateX(88deg) scale(.92)}16%{opacity:1;transform:rotateX(-8deg) scale(1.04)}22%,72%{opacity:1;transform:rotateX(0) scale(1)}88%,100%{opacity:0;transform:rotateX(88deg) scale(.92)}}
-@keyframes twinkle{0%,100%{opacity:.12}50%{opacity:1}}
+@keyframes pop{0%{opacity:.06;transform:scale(.55)}7%{opacity:1;transform:scale(1.06)}11%,78%{opacity:1;transform:scale(1);animation-timing-function:cubic-bezier(.55,0,.85,.36)}94%,100%{opacity:.06;transform:scale(.55)}}
+@keyframes fadeUp{0%{opacity:0;transform:translateY(8px)}10%,78%{opacity:1;transform:translateY(0);animation-timing-function:cubic-bezier(.55,0,.85,.36)}94%,100%{opacity:0;transform:translateY(8px)}}
+@keyframes drawLine{0%{stroke-dashoffset:var(--len)}18%,80%{stroke-dashoffset:0;animation-timing-function:cubic-bezier(.55,0,.85,.36)}95%,100%{stroke-dashoffset:var(--len)}}
+@keyframes flipIn{0%{opacity:0;transform:rotateX(55deg) scale(.96)}8%{opacity:1;transform:rotateX(-3deg) scale(1.01)}12%,78%{opacity:1;transform:rotateX(0) scale(1);animation-timing-function:cubic-bezier(.55,0,.85,.36)}94%,100%{opacity:0;transform:rotateX(55deg) scale(.96)}}
+@keyframes twinkle{0%,100%{opacity:.18}50%{opacity:1}}
 @keyframes blink{0%,55%{opacity:1}56%,100%{opacity:0}}
-@keyframes sweep{0%{transform:translateX(-340px);opacity:0}8%{opacity:1}42%{transform:translateX(var(--sw));opacity:0}50%{transform:translateX(-340px);opacity:0}58%{opacity:1}92%,100%{transform:translateX(var(--sw));opacity:0}}
-@keyframes shine{0%,58%{transform:translateX(-90px) skewX(-18deg);opacity:0}66%{opacity:.55}88%,100%{transform:translateX(var(--sh));opacity:0}}
-@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.45)}}
-@keyframes glowPulse{0%,100%{opacity:.45}50%{opacity:1}}
-@keyframes band{0%{opacity:.04}12%,72%{opacity:1}88%,100%{opacity:.04}}
-.pop{transform-box:fill-box;transform-origin:center;animation:pop ${LOOP}s ease-in-out infinite}
-.fade{animation:fadeUp ${LOOP}s ease-in-out infinite}
-.flip{transform-box:fill-box;transform-origin:center;animation:flipIn ${LOOP}s ease-in-out infinite}
-.tw{animation:twinkle 1.9s ease-in-out infinite alternate}
-.blink{animation:blink 1.1s steps(1) infinite}
-.sweep{animation:sweep ${LOOP}s ease-in-out infinite}
-.shine{animation:shine ${LOOP}s ease-in-out infinite}
-.pulse{transform-box:fill-box;transform-origin:center;animation:pulse 1.7s ease-in-out infinite}
-.gp{animation:glowPulse 2.6s ease-in-out infinite}
-.band{animation:band ${LOOP}s ease-in-out infinite}
+@keyframes sweep{0%{transform:translateX(-340px);opacity:0}10%{opacity:1}72%{transform:translateX(var(--sw));opacity:0}100%{transform:translateX(var(--sw));opacity:0}}
+@keyframes shine{0%,52%{transform:translateX(-90px) skewX(-18deg);opacity:0}60%{opacity:.55}84%,100%{transform:translateX(var(--sh));opacity:0}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.3)}}
+@keyframes glowPulse{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes breathe{0%,100%{opacity:.88}50%{opacity:1}}
+@keyframes band{0%{opacity:.05}9%,30%{opacity:1}40%{opacity:.88}50%{opacity:1}62%{opacity:.92}72%,78%{opacity:1;animation-timing-function:cubic-bezier(.55,0,.85,.36)}94%,100%{opacity:.05}}
+.pop{transform-box:fill-box;transform-origin:center;animation:pop ${LOOP}s cubic-bezier(.22,1,.36,1) infinite}
+.fade{animation:fadeUp ${LOOP}s cubic-bezier(.22,1,.36,1) infinite}
+.flip{transform-box:fill-box;transform-origin:center;animation:flipIn ${LOOP}s cubic-bezier(.22,1,.36,1) infinite}
+.tw{animation:twinkle ${LOOP / 2}s cubic-bezier(.37,0,.63,1) infinite}
+.blink{animation:blink ${(LOOP / 6).toFixed(3)}s steps(1) infinite}
+.sweep{animation:sweep ${LOOP / 2}s cubic-bezier(.37,0,.63,1) infinite}
+.shine{animation:shine ${LOOP}s cubic-bezier(.37,0,.63,1) infinite}
+.pulse{transform-box:fill-box;transform-origin:center;animation:pulse ${LOOP / 4}s cubic-bezier(.37,0,.63,1) infinite}
+.gp{animation:glowPulse ${LOOP / 2}s cubic-bezier(.37,0,.63,1) infinite}
+.breathe{animation:breathe ${LOOP / 2}s cubic-bezier(.37,0,.63,1) infinite}
+.band{animation:band ${LOOP}s cubic-bezier(.22,1,.36,1) infinite}
 ${extraCss}
 </style>
 <rect width="${w}" height="${h}" rx="18" fill="${p.bg}"/>
@@ -128,7 +132,7 @@ function noise(p, w, h, seed, skip = [], step = 20, litRatio = 0.24) {
     const r = rand();
     if (r < litRatio) {
       const shade = Math.floor(rand() * 3); // f0..f2, faint
-      const d = (rand() * 3.1).toFixed(2);
+      const d = (((gx * 0.9 + gy) * 0.004 + rand() * 0.12) % (LOOP / 2)).toFixed(2); // diagonal traveling wave
       // perf: only ~1 in 7 lit squares twinkles; the rest are static
       if (rand() < 0.15) out += `<rect class="tw f${shade}" x="${gx}" y="${gy}" width="${step - 6}" height="${step - 6}" rx="3" style="animation-delay:-${d}s"${MID ? ` opacity="${(0.25 + rand() * 0.7).toFixed(2)}"` : ''}/>`;
       else out += `<rect class="f${shade}" x="${gx}" y="${gy}" width="${step - 6}" height="${step - 6}" rx="3" opacity="0.5"/>`;
@@ -263,7 +267,7 @@ function headerCard(p, mode) {
         inner += sq(x, y, cs, 'fe', '', 0, 3.5, ' opacity="0.8"');
       }
     }));
-    body += group('pop', 0.7 + li * 0.32, inner);
+    body += group('pop', 0.7 + li * 0.32, `<g class="breathe" style="animation-delay:${(-li * 0.18).toFixed(2)}s">${inner}</g>`);
   });
   const roleY = ny + 7 * (cs + cg) + 54;
   wrap(config.role, 44).slice(0, 2).forEach((line, li) => {
@@ -292,7 +296,7 @@ function aboutCard(p) {
   body += termTitle(40, 54, 'git log --graph --oneline', p);
   const x = 76, y0 = 118, len = (config.about.length - 1) * rowH;
   body += `<line x1="${x}" y1="${y0}" x2="${x}" y2="${y0 + len}" stroke="${p.accent}" stroke-width="7" stroke-opacity="0.30"/>`;
-  body += `<line x1="${x}" y1="${y0}" x2="${x}" y2="${y0 + len}" stroke="${p.accent}" stroke-width="3" stroke-dasharray="${len}" style="--len:${len};animation:drawLine ${LOOP}s ease-in-out infinite"/>`;
+  body += `<line x1="${x}" y1="${y0}" x2="${x}" y2="${y0 + len}" stroke="${p.accent}" stroke-width="3" stroke-dasharray="${len}" style="--len:${len};animation:drawLine ${LOOP}s cubic-bezier(.22,1,.36,1) infinite;animation-delay:${(0.14 - LOOP).toFixed(3)}s"/>`;
   const rand = rnd(99);
   config.about.forEach((c, i) => {
     const y = y0 + i * rowH, d = 0.55 + i * 0.42;
@@ -536,7 +540,7 @@ function linkButton(p, link, i) {
     + text(96, 48, link.label, 21, 'bold')
     + text(96, 76, link.handle.includes('@gmail') ? link.handle.split('@')[0] : link.handle, 13, 'muted')
     + '</g>';
-  if (!MID) body += `<g clip-path="url(#linkClip)"><rect class="shine" x="0" y="-6" width="44" height="${H + 12}" fill="${p.hot}" opacity="0" style="--sh:${W + 90}px;animation-delay:${(i * 0.5 - LOOP).toFixed(2)}s"/></g>`;
+  if (!MID) body += `<g clip-path="url(#linkClip)"><rect class="shine" x="0" y="-6" width="44" height="${H + 12}" fill="${p.hot}" opacity="0" style="--sh:${W + 90}px;animation-delay:${(i * 0.16 - LOOP).toFixed(3)}s"/></g>`;
   body += chrome(p, W, H);
   return svgDoc(W, H, p, body);
 }
@@ -608,7 +612,7 @@ for (const [name, build] of builders) {
 }
 if (!MID) {
   const pic = (name, alt, width) =>
-    `<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/${name}-dark.svg?v=5"><img src="profile/cards/${name}-light.svg?v=5" width="${width}" alt="${esc(alt)}"></picture>`;
+    `<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/${name}-dark.svg?v=6"><img src="profile/cards/${name}-light.svg?v=6" width="${width}" alt="${esc(alt)}"></picture>`;
   const altOf = name => builders.find(b => b[0] === name)[2];
   const readme = [
     pic('header', altOf('header'), '100%'), '',
