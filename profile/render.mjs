@@ -57,6 +57,8 @@ const n1 = v => Math.round(v * 10) / 10;
 // phase offset: negative delay so each element's build moment repeats every loop
 const ph = offset => ` style="animation-delay:${(offset - LOOP).toFixed(2)}s"`;
 const midDim = (cls, delay) => MID && delay > MID_T && /(pop|flip|fade)/.test(cls) ? ' opacity="0.13"' : '';
+// perf: animate one wrapper group instead of every square inside it
+const group = (cls, delay, inner) => `<g class="${cls}"${ph(delay)}${MID && delay > MID_T ? ' opacity="0.13"' : ''}>${inner}</g>`;
 
 function svgDoc(w, h, p, body, extraCss = '') {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img">
@@ -64,8 +66,6 @@ function svgDoc(w, h, p, body, extraCss = '') {
 <linearGradient id="bgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${p.card}"/><stop offset="1" stop-color="${p.card2}"/></linearGradient>
 <linearGradient id="ag" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${p.accentSoft}"/><stop offset="1" stop-color="${p.accent}"/></linearGradient>
 <linearGradient id="swG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${p.accent}" stop-opacity="0"/><stop offset=".5" stop-color="${p.accent}" stop-opacity=".16"/><stop offset="1" stop-color="${p.accent}" stop-opacity="0"/></linearGradient>
-<filter id="glow" x="-70%" y="-70%" width="240%" height="240%"><feGaussianBlur stdDeviation="3.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-<filter id="glowBig" x="-90%" y="-90%" width="280%" height="280%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 <clipPath id="cardClip"><rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="17"/></clipPath>
 </defs>
 <style>
@@ -84,6 +84,7 @@ ${p.shades.map((s, i) => `.f${i}{fill:${s}}`).join(' ')}
 @keyframes shine{0%,58%{transform:translateX(-90px) skewX(-18deg);opacity:0}66%{opacity:.55}88%,100%{transform:translateX(var(--sh));opacity:0}}
 @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.45)}}
 @keyframes glowPulse{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes band{0%{opacity:.04}12%,72%{opacity:1}88%,100%{opacity:.04}}
 .pop{transform-box:fill-box;transform-origin:center;animation:pop ${LOOP}s ease-in-out infinite}
 .fade{animation:fadeUp ${LOOP}s ease-in-out infinite}
 .flip{transform-box:fill-box;transform-origin:center;animation:flipIn ${LOOP}s ease-in-out infinite}
@@ -93,6 +94,7 @@ ${p.shades.map((s, i) => `.f${i}{fill:${s}}`).join(' ')}
 .shine{animation:shine ${LOOP}s ease-in-out infinite}
 .pulse{transform-box:fill-box;transform-origin:center;animation:pulse 1.7s ease-in-out infinite}
 .gp{animation:glowPulse 2.6s ease-in-out infinite}
+.band{animation:band ${LOOP}s ease-in-out infinite}
 ${extraCss}
 </style>
 <rect width="${w}" height="${h}" rx="18" fill="${p.bg}"/>
@@ -127,7 +129,9 @@ function noise(p, w, h, seed, skip = [], step = 20, litRatio = 0.24) {
     if (r < litRatio) {
       const shade = Math.floor(rand() * 3); // f0..f2, faint
       const d = (rand() * 3.1).toFixed(2);
-      out += `<rect class="tw f${shade}" x="${gx}" y="${gy}" width="${step - 6}" height="${step - 6}" rx="3" style="animation-delay:-${d}s"${MID ? ` opacity="${(0.25 + rand() * 0.7).toFixed(2)}"` : ''}/>`;
+      // perf: only ~1 in 7 lit squares twinkles; the rest are static
+      if (rand() < 0.15) out += `<rect class="tw f${shade}" x="${gx}" y="${gy}" width="${step - 6}" height="${step - 6}" rx="3" style="animation-delay:-${d}s"${MID ? ` opacity="${(0.25 + rand() * 0.7).toFixed(2)}"` : ''}/>`;
+      else out += `<rect class="f${shade}" x="${gx}" y="${gy}" width="${step - 6}" height="${step - 6}" rx="3" opacity="0.5"/>`;
     } else if (r < 0.92) {
       out += `<rect class="fe" x="${gx}" y="${gy}" width="${step - 6}" height="${step - 6}" rx="3" opacity="0.55"/>`;
     }
@@ -139,11 +143,12 @@ function chrome(p, w, h) {
   let out = `<rect x="7" y="7" width="${w - 14}" height="${h - 14}" rx="13" fill="none" stroke="${p.accent}" stroke-opacity="0.28" stroke-width="1.5"/>`;
   const corners = [[14, 14, 1, 1], [w - 14, 14, -1, 1], [14, h - 14, 1, -1], [w - 14, h - 14, -1, -1]];
   corners.forEach(([cx, cy, dx, dy], ci) => {
-    out += sq(cx - 6, cy - 6, 12, 'fa', 'pop', 0.15 + ci * 0.12, 3, ' filter="url(#glow)"');
-    out += sq(cx - 5 + dx * 19, cy - 5, 10, 'f4', 'pop', 0.3 + ci * 0.12, 3);
-    out += sq(cx - 5, cy - 5 + dy * 19, 10, 'f4', 'pop', 0.42 + ci * 0.12, 3);
-    out += sq(cx - 4 + dx * 35, cy - 4, 8, 'f2', 'pop', 0.54 + ci * 0.12, 2);
-    out += sq(cx - 4, cy - 4 + dy * 35, 8, 'f2', 'pop', 0.64 + ci * 0.12, 2);
+    out += group('pop', 0.15 + ci * 0.14,
+      sq(cx - 6, cy - 6, 12, 'fa', '', 0, 3)
+      + sq(cx - 5 + dx * 19, cy - 5, 10, 'f4', '', 0, 3)
+      + sq(cx - 5, cy - 5 + dy * 19, 10, 'f4', '', 0, 3)
+      + sq(cx - 4 + dx * 35, cy - 4, 8, 'f2', '', 0, 2)
+      + sq(cx - 4, cy - 4 + dy * 35, 8, 'f2', '', 0, 2));
   });
   // periodic light sweep across the whole card (static band in MID frame)
   if (MID) out += `<g clip-path="url(#cardClip)"><rect x="${Math.round(w * 0.42)}" y="0" width="230" height="${h}" fill="url(#swG)"/></g>`;
@@ -152,15 +157,17 @@ function chrome(p, w, h) {
 }
 // terminal heading: $ command + blinking cursor + square underline
 function termTitle(x, y, cmd, p, delay = 0.2) {
-  let out = sq(x, y - 15, 15, 'fg', 'pop', delay, 4, ' filter="url(#glow)"');
+  let out = sq(x, y - 15, 15, 'fg', 'pop', delay, 4, '');
   out += text(x + 27, y, '$', 21, 'accent bold fade', 'start', delay + 0.1);
   out += text(x + 48, y, cmd, 21, 'bold fade', 'start', delay + 0.18);
   const cw = 48 + cmd.length * 12.7 + 10;
   out += MID
-    ? sq(x + cw, y - 15, 11, 'fa', '', 0, 2, ' filter="url(#glow)"')
-    : `<rect class="blink fa" x="${n1(x + cw)}" y="${y - 15}" width="11" height="17" rx="2" filter="url(#glow)"/>`;
+    ? sq(x + cw, y - 15, 11, 'fa', '', 0, 2, '')
+    : `<rect class="blink fa" x="${n1(x + cw)}" y="${y - 15}" width="11" height="17" rx="2"/>`;
   const uw = Math.min(360, 60 + cmd.length * 12.7);
-  for (let i = 0; i * 17 < uw; i++) out += sq(x + i * 17, y + 12, 11, i < 4 ? 'fa' : i < 10 ? 'f4' : 'f2', 'pop', delay + 0.3 + i * 0.05, 3);
+  let under = '';
+  for (let i = 0; i * 17 < uw; i++) under += sq(x + i * 17, y + 12, 11, i < 4 ? 'fa' : i < 10 ? 'f4' : 'f2', '', 0, 3);
+  out += group('pop', delay + 0.35, under);
   return out;
 }
 function sampleTag(w, p, label = 'Sample data') {
@@ -217,35 +224,46 @@ function headerCard(p, mode) {
   // Dark background pixels become empty/faint squares in BOTH modes so the
   // subject (face, glasses, bear pillow, hands) pops off the card.
   const pitch = 436 / GRID, cell = pitch - 0.6, ox = 36, oy = 16;
+  // perf: 3,136 squares merged into paths per shade, animated as ~14 diagonal
+  // band groups (opacity wave) instead of 3,136 individual pop animations
+  const bands = new Map();
   for (let i = 0; i < GRID * GRID; i++) {
     const gx = i % GRID, gy = Math.floor(i / GRID), lum = AVATAR[i];
-    const delay = 0.25 + (gx + gy) * 0.016;
-    if (lum < 0.13) {
-      body += sq(ox + gx * pitch, oy + gy * pitch, cell, 'fe', 'pop', delay, 1.8, ' opacity="0.45"');
-      continue;
+    const band = Math.floor((gx + gy) / 8);
+    if (!bands.has(band)) bands.set(band, new Map());
+    const shades = bands.get(band);
+    let key;
+    if (lum < 0.13) key = 'fe';
+    else {
+      const t = mode === 'dark' ? Math.pow(lum, 0.78) : 1 - Math.pow(lum, 0.78);
+      key = `f${Math.max(0, Math.min(6, Math.round(t * 6)))}`;
     }
-    const t = mode === 'dark' ? Math.pow(lum, 0.78) : 1 - Math.pow(lum, 0.78);
-    const idx = Math.max(0, Math.min(6, Math.round(t * 6)));
-    body += sq(ox + gx * pitch, oy + gy * pitch, cell, `f${idx}`, 'pop',
-      delay, 1.8, idx >= 5 ? ' filter="url(#glow)"' : '');
+    const x = n1(ox + gx * pitch), y = n1(oy + gy * pitch), c = n1(cell);
+    shades.set(key, (shades.get(key) || '') + `M${x} ${y}h${c}v${c}h${-c}Z`);
+  }
+  for (const [band, shades] of [...bands.entries()].sort((a, b) => a[0] - b[0])) {
+    let inner = '';
+    for (const [key, d] of shades) inner += `<path class="${key}" d="${d}"${key === 'fe' ? ' opacity="0.45"' : ''}/>`;
+    body += group('band', 0.25 + band * 0.13, inner);
   }
   // name in pixel font over the noise: glow layer + gradient square + hot core,
   // lighting left to right; empty cells stay as faint contribution squares
   const name = config.displayName, cs = 16, cg = 3.5, nx = 528, ny = 112;
   body += text(nx, ny - 26, '$ whoami', 17, 'muted fade', 'start', 0.5);
   [...name].forEach((ch, li) => {
+    let inner = '';
     GLYPHS[ch].forEach((row, ry) => [...row].forEach((c, rx) => {
       const col = li * 6 + rx;
       const x = nx + col * (cs + cg), y = ny + ry * (cs + cg);
-      const delay = 0.7 + col * 0.055 + ry * 0.03;
       if (c === '#') {
-        body += sq(x - 4.5, y - 4.5, cs + 9, 'fa', 'pop', delay, 6, ' opacity="0.30" filter="url(#glowBig)"');
-        body += sq(x, y, cs, 'fg', 'pop', delay, 3.5, ' filter="url(#glow)"');
-        body += sq(x + cs * 0.3, y + cs * 0.3, cs * 0.4, 'fh', 'pop', delay + 0.12, 2);
+        inner += sq(x - 4.5, y - 4.5, cs + 9, 'fa', '', 0, 6, ' opacity="0.20"');
+        inner += sq(x, y, cs, 'fg', '', 0, 3.5);
+        inner += sq(x + cs * 0.3, y + cs * 0.3, cs * 0.4, 'fh', '', 0, 2);
       } else {
-        body += sq(x, y, cs, 'fe', '', 0, 3.5, ' opacity="0.8"');
+        inner += sq(x, y, cs, 'fe', '', 0, 3.5, ' opacity="0.8"');
       }
     }));
+    body += group('pop', 0.7 + li * 0.32, inner);
   });
   const roleY = ny + 7 * (cs + cg) + 54;
   wrap(config.role, 44).slice(0, 2).forEach((line, li) => {
@@ -260,7 +278,7 @@ function headerCard(p, mode) {
     const cw = chip.length * 11.5 + 44;
     body += `<g class="flip"${ph(3.2 + i * 0.22)}${MID && 3.2 + i * 0.22 > MID_T ? ' opacity="0.13"' : ''}>`
       + `<rect x="${chipX}" y="${roleY + 104}" width="${cw}" height="38" rx="10" fill="${p.bg}" fill-opacity="0.55" stroke="${p.accent}" stroke-opacity="0.6" stroke-width="1.8"/>`
-      + sq(chipX + 13, roleY + 116, 13, 'fg', '', 0, 3.5, ' filter="url(#glow)"')
+      + sq(chipX + 13, roleY + 116, 13, 'fg', '', 0, 3.5, '')
       + text(chipX + 36, roleY + 129, chip, 17, 'bold') + '</g>';
     chipX += cw + 16;
   });
@@ -273,22 +291,24 @@ function aboutCard(p) {
   let body = noise(p, W, H, 11, [], 24, 0.20);
   body += termTitle(40, 54, 'git log --graph --oneline', p);
   const x = 76, y0 = 118, len = (config.about.length - 1) * rowH;
-  body += `<line x1="${x}" y1="${y0}" x2="${x}" y2="${y0 + len}" stroke="${p.accent}" stroke-width="7" stroke-opacity="0.30" filter="url(#glowBig)"/>`;
+  body += `<line x1="${x}" y1="${y0}" x2="${x}" y2="${y0 + len}" stroke="${p.accent}" stroke-width="7" stroke-opacity="0.30"/>`;
   body += `<line x1="${x}" y1="${y0}" x2="${x}" y2="${y0 + len}" stroke="${p.accent}" stroke-width="3" stroke-dasharray="${len}" style="--len:${len};animation:drawLine ${LOOP}s ease-in-out infinite"/>`;
   const rand = rnd(99);
   config.about.forEach((c, i) => {
     const y = y0 + i * rowH, d = 0.55 + i * 0.42;
     const hash = createHash('sha1').update(c.message).digest('hex').slice(0, 7);
-    body += sq(x - 11, y - 11, 22, i === 0 ? 'fg' : 'f4', 'pop', d, 5, ' filter="url(#glow)"');
+    body += sq(x - 11, y - 11, 22, i === 0 ? 'fg' : 'f4', 'pop', d, 5, '');
     body += sq(x - 4, y - 4, 8, 'fh', 'pop', d + 0.15, 2);
-    body += text(x + 38, y + 2, hash, 19, 'accent bold fade', 'start', d + 0.12, ' filter="url(#glow)"');
+    body += text(x + 38, y + 2, hash, 19, 'accent bold fade', 'start', d + 0.12, '');
     body += text(x + 146, y + 2, c.message + (i === 0 ? '  (HEAD -> main)' : ''), 20, 'fade', 'start', d + 0.2);
     body += text(x + 146, y + 29, c.detail, 16, 'muted fade', 'start', d + 0.32);
     // mini contribution strip decorating each row's right side
+    let strip = '';
     for (let k = 0; k < 14; k++) {
       const lit = rand() < 0.45;
-      body += sq(1010 + k * 17, y - 8, 12, lit ? `f${2 + Math.floor(rand() * 4)}` : 'fe', 'pop', d + 0.3 + k * 0.05, 3);
+      strip += sq(1010 + k * 17, y - 8, 12, lit ? `f${2 + Math.floor(rand() * 4)}` : 'fe', '', 0, 3);
     }
+    body += group('pop', d + 0.45, strip);
   });
   body += chrome(p, W, H);
   return svgDoc(W, H, p, body);
@@ -306,7 +326,7 @@ function logo(x, y, size, slug, p, glowIt = true) {
   }
   const s = size / 24;
   const fill = ['#000000', '#010101', '#181717', '#24292f'].includes(icon.hex.toLowerCase()) ? p.text : icon.hex;
-  return `<g transform="translate(${x} ${y}) scale(${s})"${glowIt ? ' filter="url(#glow)"' : ''}><path d="${icon.path}" fill="${fill}"/></g>`;
+  return `<g transform="translate(${x} ${y}) scale(${s})"${glowIt ? '' : ''}><path d="${icon.path}" fill="${fill}"/></g>`;
 }
 
 function stackCard(p) {
@@ -324,7 +344,6 @@ function stackCard(p) {
       + sq(x + tileW - 18, y + 9, 9, 'f3', '', 0, 2.5)
       + logo(x + tileW / 2 - 23, y + 18, 46, t.icon, p)
       + text(x + tileW / 2, y + tileH - 18, t.name, 16, 'bold', 'middle')
-      + (MID ? '' : `<g clip-path="url(#tile${i})"><rect class="shine" x="${n1(x)}" y="${y - 6}" width="34" height="${tileH + 12}" fill="${p.hot}" opacity="0" style="--sh:${Math.round(tileW + 70)}px;animation-delay:${(i * 0.35 - LOOP).toFixed(2)}s"/></g>`)
       + '</g>';
   });
   body += chrome(p, W, H);
@@ -344,18 +363,21 @@ function statsCard(p) {
   const base = 322, bw = 64, gap = (W - 72 - items.length * bw) / (items.length - 1);
   const maxLog = Math.log10(Math.max(...items.map(i => i[1]), 10) + 1);
   // baseline row of squares
-  for (let gx = 36; gx < W - 40; gx += 18) body += sq(gx, base + 4, 12, 'f2', 'pop', 0.5 + gx * 0.0012, 3);
+  let baseline = '';
+  for (let gx = 36; gx < W - 40; gx += 18) baseline += sq(gx, base + 4, 12, 'f2', '', 0, 3);
+  body += group('pop', 0.55, baseline);
   items.forEach(([label, v], i) => {
     const x = 36 + i * (bw + gap);
     const blocks = Math.max(1, Math.round((Math.log10(v + 1) / maxLog) * 11));
+    let tower = '';
     for (let b = 0; b < blocks; b++) {
       const top = b === blocks - 1;
-      body += rect(x, base - (b + 1) * 16, bw, 12.5, top ? 'fg' : `f${Math.min(6, 2 + Math.floor(b / 2))}`,
-        'pop', 0.5 + i * 0.22 + b * 0.11, 4, top ? ' filter="url(#glow)"' : '');
+      tower += rect(x, base - (b + 1) * 16, bw, 12.5, top ? 'fg' : `f${Math.min(6, 2 + Math.floor(b / 2))}`, '', 0, 4);
     }
-    body += sq(x + bw / 2 - 5, base - blocks * 16 - 38, 10, 'fh', 'pop', 0.9 + i * 0.22 + blocks * 0.11, 3, ' filter="url(#glow)"');
+    body += group('pop', 0.5 + i * 0.22, tower);
+    body += sq(x + bw / 2 - 5, base - blocks * 16 - 38, 10, 'fh', 'pop', 0.9 + i * 0.22 + blocks * 0.11, 3, '');
     body += text(x + bw / 2, base - blocks * 16 - 14, String(v), 25, 'bold accent fade', 'middle',
-      1.0 + i * 0.22 + blocks * 0.11, ' filter="url(#glow)"');
+      1.0 + i * 0.22 + blocks * 0.11, '');
     label.split(' ').forEach((w, wi) => {
       body += text(x + bw / 2, base + 40 + wi * 20, w, 15, 'muted fade', 'middle', 1.1 + i * 0.22);
     });
@@ -377,21 +399,20 @@ function languagesCard(p) {
   // 10x10 mosaic, one square = 1%, filling in a diagonal wave
   const cell = 20, gap = 4, ox = 40, oy = 92;
   let idx = 0;
-  for (const s of slices) for (let k = 0; k < s.pct && idx < 100; k++, idx++) {
-    const gx = idx % 10, gy = Math.floor(idx / 10);
-    body += sq(ox + gx * (cell + gap), oy + gy * (cell + gap), cell, s.color, 'pop',
-      0.45 + (gx + gy) * 0.09, 4.5, k === 0 ? ' filter="url(#glow)"' : '');
-  }
-  while (idx < 100) { // rounding remainder stays as empty squares
-    const gx = idx % 10, gy = Math.floor(idx / 10);
-    body += sq(ox + gx * (cell + gap), oy + gy * (cell + gap), cell, 'fe', 'pop', 0.45 + (gx + gy) * 0.09, 4.5);
-    idx++;
-  }
+  const mosaic = new Map();
+  const mosaicSq = (gx, gy, color) => {
+    const band = Math.floor((gx + gy) / 3);
+    mosaic.set(band, (mosaic.get(band) || '') + sq(ox + gx * (cell + gap), oy + gy * (cell + gap), cell, color, '', 0, 4.5));
+  };
+  for (const s of slices) for (let k = 0; k < s.pct && idx < 100; k++, idx++) mosaicSq(idx % 10, Math.floor(idx / 10), s.color);
+  while (idx < 100) { mosaicSq(idx % 10, Math.floor(idx / 10), 'fe'); idx++; }
+  for (const [band, inner] of [...mosaic.entries()].sort((a, b) => a[0] - b[0]))
+    body += group('band', 0.45 + band * 0.27, inner);
   slices.forEach((s, i) => {
     const y = 114 + i * 36, d = 0.8 + i * 0.2;
-    body += sq(336, y - 16, 18, s.color, 'pop', d, 4.5, ' filter="url(#glow)"');
+    body += sq(336, y - 16, 18, s.color, 'pop', d, 4.5, '');
     body += text(364, y, s.name, 18, 'fade', 'start', d + 0.1);
-    body += text(W - 40, y, `${s.pct}%`, 18, 'bold accent fade', 'end', d + 0.18, ' filter="url(#glow)"');
+    body += text(W - 40, y, `${s.pct}%`, 18, 'bold accent fade', 'end', d + 0.18, '');
   });
   body += text(40, H - 24, 'Share of code in my own public repos', 14, 'muted fade', 'start', 2.2);
   body += chrome(p, W, H);
@@ -412,28 +433,34 @@ function streakCard(p) {
   });
   const inStreak = new Set(Array.from({ length: best.len }, (_, k) => best.start + k));
   const cell = 17.5, gap = 4.4, ox = 46, oy = 102;
+  const weekBands = new Map(), trailChunks = new Map();
   flat.forEach((d, i) => {
     const x = ox + d.wi * (cell + gap), y = oy + d.di * (cell + gap);
     const level = d.c === 0 ? -1 : Math.min(6, 1 + Math.floor(Math.log2(d.c + 1) * 1.6));
     if (inStreak.has(i)) {
-      const delay = 1.5 + (i - best.start) * 0.15;
-      body += sq(x - 3, y - 3, cell + 6, 'fa', 'pop', delay, 5, ' opacity="0.35" filter="url(#glowBig)"');
-      body += sq(x, y, cell, 'fg', 'pop', delay, 4, ' filter="url(#glow)"');
-      body += sq(x + cell * 0.32, y + cell * 0.32, cell * 0.36, 'fh', 'pop', delay + 0.1, 2);
+      const chunk = Math.floor((i - best.start) / 4);
+      trailChunks.set(chunk, (trailChunks.get(chunk) || '')
+        + sq(x - 3, y - 3, cell + 6, 'fa', '', 0, 5, ' opacity="0.22"')
+        + sq(x, y, cell, 'fg', '', 0, 4)
+        + sq(x + cell * 0.32, y + cell * 0.32, cell * 0.36, 'fh', '', 0, 2));
     } else {
-      const delay = 0.4 + d.wi * 0.032 + d.di * 0.06;
-      body += sq(x, y, cell, level < 0 ? 'fe' : `f${level}`, 'pop', delay, 4,
-        level >= 5 ? ' filter="url(#glow)"' : '');
+      const band = Math.floor(d.wi / 3);
+      weekBands.set(band, (weekBands.get(band) || '')
+        + sq(x, y, cell, level < 0 ? 'fe' : `f${level}`, '', 0, 4));
     }
   });
+  for (const [band, inner] of [...weekBands.entries()].sort((a, b) => a[0] - b[0]))
+    body += group('band', 0.4 + band * 0.1, inner);
+  for (const [chunk, inner] of [...trailChunks.entries()].sort((a, b) => a[0] - b[0]))
+    body += group('pop', 1.5 + chunk * 0.6, inner);
   const gy = oy + 7 * (cell + gap) + 52;
-  body += text(46, gy, `${cal.total.toLocaleString('en-US')}`, 30, 'bold accent fade', 'start', 2.4, ' filter="url(#glow)"');
+  body += text(46, gy, `${cal.total.toLocaleString('en-US')}`, 30, 'bold accent fade', 'start', 2.4, '');
   body += text(46 + cal.total.toLocaleString('en-US').length * 19 + 22, gy, 'contributions in the last year', 19, 'fade', 'start', 2.55);
-  body += text(700, gy, `${cal.longestStreak} days`, 30, 'bold accent fade', 'start', 2.8, ' filter="url(#glow)"');
+  body += text(700, gy, `${cal.longestStreak} days`, 30, 'bold accent fade', 'start', 2.8, '');
   body += text(700 + `${cal.longestStreak} days`.length * 19 + 16, gy, 'longest streak', 19, 'fade', 'start', 2.95);
   body += text(46, gy + 36, 'Bright trail = the longest streak, lighting up day by day', 15, 'muted fade', 'start', 3.2);
   body += text(998, gy + 36, 'Less', 14, 'muted fade', 'start', 3.2);
-  p.shades.forEach((s, i) => { body += sq(1048 + i * 25, gy + 22, 18, `f${i}`, 'pop', 2.6 + i * 0.12, 4); });
+  body += group('pop', 2.7, p.shades.map((s, i) => sq(1048 + i * 25, gy + 22, 18, `f${i}`, '', 0, 4)).join(''));
   body += text(1048 + 7 * 25 + 8, gy + 36, 'More', 14, 'muted fade', 'start', 3.2);
   body += chrome(p, W, H);
   return svgDoc(W, H, p, body);
@@ -442,13 +469,16 @@ function streakCard(p) {
 function projectsHeading(p) {
   const W = 1280, H = 128;
   let body = noise(p, W, H, 7, [[430, 34, 420, 60]], 20, 0.34);
-  body += text(W / 2 - 196, 82, '$', 36, 'accent bold fade', 'middle', 0.4, ' filter="url(#glow)"');
+  body += text(W / 2 - 196, 82, '$', 36, 'accent bold fade', 'middle', 0.4, '');
   body += text(W / 2 + 26, 82, 'ls projects/', 36, 'bold fade', 'middle', 0.55);
   body += MID
-    ? sq(W / 2 + 196, 52, 16, 'fa', '', 0, 3, ' filter="url(#glow)"')
-    : `<rect class="blink fa" x="${W / 2 + 196}" y="52" width="16" height="28" rx="3" filter="url(#glow)"/>`;
-  for (let i = 0; i < 25; i++) {
-    body += sq(W / 2 - 212 + i * 17.5, 98, 12, i < 6 ? 'fa' : i < 15 ? 'f4' : 'f2', 'pop', 0.7 + i * 0.05, 3);
+    ? sq(W / 2 + 196, 52, 16, 'fa', '', 0, 3, '')
+    : `<rect class="blink fa" x="${W / 2 + 196}" y="52" width="16" height="28" rx="3"/>`;
+  for (let c = 0; c < 5; c++) {
+    let inner = '';
+    for (let i = c * 5; i < c * 5 + 5; i++)
+      inner += sq(W / 2 - 212 + i * 17.5, 98, 12, i < 6 ? 'fa' : i < 15 ? 'f4' : 'f2', '', 0, 3);
+    body += group('pop', 0.7 + c * 0.25, inner);
   }
   body += chrome(p, W, H);
   return svgDoc(W, H, p, body);
@@ -465,23 +495,24 @@ function cornerPixels(p, w, h, seedDelay) {
   let out = '';
   const clusters = [[20, 20, 1, 1], [w - 20, 20, -1, 1], [20, h - 20, 1, -1], [w - 20, h - 20, -1, -1]];
   clusters.forEach(([cx, cy, dx, dy], ci) => {
-    out += sq(cx - 6, cy - 6, 12, 'fa', 'pop', seedDelay + ci * 0.1, 3, ' filter="url(#glow)"');
-    out += sq(cx - 5 + dx * 18, cy - 5, 10, 'f4', 'pop', seedDelay + 0.15 + ci * 0.1, 3);
-    out += sq(cx - 5, cy - 5 + dy * 18, 10, 'f4', 'pop', seedDelay + 0.25 + ci * 0.1, 3);
+    out += group('pop', seedDelay + ci * 0.12,
+      sq(cx - 6, cy - 6, 12, 'fa', '', 0, 3)
+      + sq(cx - 5 + dx * 18, cy - 5, 10, 'f4', '', 0, 3)
+      + sq(cx - 5, cy - 5 + dy * 18, 10, 'f4', '', 0, 3));
   });
   return out;
 }
 function projectCard(p, proj, i) {
   const W = 630, H = 262, d0 = 0.35 + i * 0.22;
   let body = noise(p, W, H, 53 + i * 6, [], 24, 0.20);
-  body += sq(38, 32, 17, 'fg', 'pop', d0, 4.5, ' filter="url(#glow)"');
-  body += text(68, 48, proj.repo, 23, 'bold accent fade', 'start', d0 + 0.15, ' filter="url(#glow)"');
+  body += sq(38, 32, 17, 'fg', 'pop', d0, 4.5, '');
+  body += text(68, 48, proj.repo, 23, 'bold accent fade', 'start', d0 + 0.15, '');
   body += text(W - 40, 48, `./${proj.name.toLowerCase()}`, 14, 'muted fade', 'end', d0 + 0.3);
   wrap(proj.description, 52).slice(0, 3).forEach((line, li) => {
     body += text(38, 96 + li * 28, line, 17, 'fade', 'start', d0 + 0.35 + li * 0.18);
   });
   const y = H - 46;
-  body += `<circle class="pulse" cx="48" cy="${y - 6}" r="8.5" fill="${LANG_COLORS[proj.language] || p.accent}" filter="url(#glow)"/>`;
+  body += `<circle class="pulse" cx="48" cy="${y - 6}" r="8.5" fill="${LANG_COLORS[proj.language] || p.accent}"/>`;
   body += text(68, y, proj.language, 16, 'fade', 'start', d0 + 0.9);
   let tx = 216;
   for (const tag of proj.tags) {
@@ -517,13 +548,16 @@ function footerCard(p) {
   const bw = 800, bx = 40, by = 92;
   body += `<rect x="${bx}" y="${by}" width="${bw}" height="24" rx="7" fill="${p.empty}"/>`;
   const seg = 28, sw = bw / seg;
-  for (let i = 0; i < seg; i++) {
-    const head = i === seg - 1;
-    body += rect(bx + i * sw + 2, by + 3.5, sw - 4, 17, head ? 'fh' : `f${2 + Math.floor(i / 6)}`,
-      'pop', 0.7 + i * 0.1, 3.5, head ? ' filter="url(#glowBig)"' : i > seg - 5 ? ' filter="url(#glow)"' : '');
+  for (let c = 0; c < seg / 4; c++) {
+    let inner = '';
+    for (let i = c * 4; i < c * 4 + 4; i++) {
+      const head = i === seg - 1;
+      inner += rect(bx + i * sw + 2, by + 3.5, sw - 4, 17, head ? 'fh' : `f${2 + Math.floor(i / 6)}`, '', 0, 3.5);
+    }
+    body += group('pop', 0.7 + c * 0.4, inner);
   }
-  body += text(bx + bw + 30, by + 20, '100%', 23, 'accent bold fade', 'start', 3.6, ' filter="url(#glow)"');
-  body += sq(bx + bw + 118, by + 3, 18, 'fg', 'pop', 3.8, 4.5, ' filter="url(#glow)"');
+  body += text(bx + bw + 30, by + 20, '100%', 23, 'accent bold fade', 'start', 3.6, '');
+  body += sq(bx + bw + 118, by + 3, 18, 'fg', 'pop', 3.8, 4.5, '');
   body += sq(bx + bw + 123, by + 8, 8, 'fh', 'pop', 3.95, 2);
   body += text(40, 152, 'Everything up-to-date. Thanks for stopping by.', 18, 'muted fade', 'start', 4.1);
   body += chrome(p, W, H);
@@ -574,7 +608,7 @@ for (const [name, build] of builders) {
 }
 if (!MID) {
   const pic = (name, alt, width) =>
-    `<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/${name}-dark.svg?v=4"><img src="profile/cards/${name}-light.svg?v=4" width="${width}" alt="${esc(alt)}"></picture>`;
+    `<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/${name}-dark.svg?v=5"><img src="profile/cards/${name}-light.svg?v=5" width="${width}" alt="${esc(alt)}"></picture>`;
   const altOf = name => builders.find(b => b[0] === name)[2];
   const readme = [
     pic('header', altOf('header'), '100%'), '',
