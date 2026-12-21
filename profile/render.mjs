@@ -333,8 +333,79 @@ function logo(x, y, size, slug, p, glowIt = true) {
   return `<g transform="translate(${x} ${y}) scale(${s})"${glowIt ? '' : ''}><path d="${icon.path}" fill="${fill}"/></g>`;
 }
 
+// clean line icons (24x24 paths) for intro chips + achievements
+const LINE_ICONS = {
+  bolt: '<path d="M13 2 L4.5 13.5 h5.5 L9 22 L19.5 10 h-5.5 Z" fill="ACCENT" stroke="none"/>',
+  cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="10" y="10" width="4" height="4"/><path d="M9 6V3M15 6V3M9 21v-3M15 21v-3M6 9H3M6 15H3M21 9h-3M21 15h-3"/>',
+  code: '<path d="M8 6 L3 12 L8 18M16 6 L21 12 L16 18M13.5 4 L10.5 20"/>',
+  video: '<rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5 L21 7.5 V16.5 L16 13.5"/>',
+  pin: '<path d="M12 21.5 C12 21.5 5 15 5 9.8 a7 7 0 1 1 14 0 C19 15 12 21.5 12 21.5Z"/><circle cx="12" cy="9.8" r="2.6"/>',
+  shield: '<path d="M12 3 L19 5.8 V11.5 C19 16 16 19 12 20.8 C8 19 5 16 5 11.5 V5.8 Z"/><path d="M9 11.8 L11.2 14 L15 10"/>',
+  rocket: '<path d="M12 2.5 C14.8 4.7 16.5 8.3 16.5 12 L12 16.5 L7.5 12 C7.5 8.3 9.2 4.7 12 2.5Z"/><circle cx="12" cy="9" r="2"/><path d="M7.5 12 L4.5 16 L8 15.5M16.5 12 L19.5 16 L16 15.5M12 17.5 V21"/>',
+  mouse: '<rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7 V11"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12 H21M12 3 C14.5 5.6 15.8 8.7 15.8 12 S14.5 18.4 12 21 C9.5 18.4 8.2 15.3 8.2 12 S9.5 5.6 12 3Z"/>',
+  medal: '<path d="M8.6 9.2 L6 3 H10 L12 7 L14 3 H18 L15.4 9.2"/><circle cx="12" cy="15" r="5.8"/><circle cx="12" cy="15" r="2.2"/>',
+  star: '<path d="M12 3 L14.7 8.9 L21 9.6 L16.3 13.9 L17.8 20 L12 16.7 L6.2 20 L7.7 13.9 L3 9.6 L9.3 8.9 Z" fill="ACCENT" stroke="none"/>',
+  trophy: '<path d="M7 4 H17 V9 a5 5 0 0 1 -10 0 Z"/><path d="M7 5.5 H4.2 a3 3 0 0 0 3.4 3.2M17 5.5 H19.8 a3 3 0 0 1 -3.4 3.2M12 14 V17M8.5 20.5 H15.5M10.2 17 H13.8 L14.6 20.5 H9.4 Z"/>',
+};
+function lineIcon(name, x, y, size, p) {
+  const inner = (LINE_ICONS[name] || LINE_ICONS.star).replaceAll('ACCENT', p.accent);
+  return `<g transform="translate(${n1(x)} ${n1(y)}) scale(${(size / 24).toFixed(3)})" fill="none" stroke="${p.accent}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${inner}</g>`;
+}
+
+function introCard(p) {
+  const W = 1280, H = 348;
+  let body = noise(p, W, H, 17, [], 24, 0.18);
+  body += termTitle(40, 54, 'cat intro.md', p);
+  // hometown badge: pin + flag + Hai Phong, Vietnam (top right)
+  body += `<g class="flip"${ph(0.7)}${MID ? ' opacity="0.13"' : ''}>`
+    + `<rect x="${W - 386}" y="26" width="346" height="48" rx="12" fill="${p.bg}" fill-opacity="0.55" stroke="${p.accent}" stroke-opacity="0.6" stroke-width="1.8"/>`
+    + lineIcon('pin', W - 368, 36, 28, p)
+    + vietnamMark(W - 330, 38, 34)
+    + text(W - 284, 58, 'Hai Phong, Vietnam', 20, 'bold')
+    + '</g>';
+  config.intro.lines.forEach((line, i) => {
+    const y = 128 + i * 36, d = 0.6 + i * 0.3;
+    body += sq(44, y - 15, 14, i === 0 ? 'fg' : 'f3', 'pop', d, 4, '');
+    body += text(76, y, line, i === 0 ? 25 : 20, i === 0 ? 'bold fade' : 'muted fade', 'start', d + 0.12);
+  });
+  let chipX = 40;
+  config.intro.chips.forEach((chip, i) => {
+    const cw = chip.label.length * 11 + 64, y = 288, d = 1.9 + i * 0.28;
+    body += `<g class="flip"${ph(d)}${MID && d > MID_T ? ' opacity="0.13"' : ''}>`
+      + `<rect x="${chipX}" y="${y - 24}" width="${cw}" height="46" rx="12" fill="${p.bg}" fill-opacity="0.55" stroke="${p.accent}" stroke-opacity="0.55" stroke-width="1.8"/>`
+      + lineIcon(chip.icon, chipX + 14, y - 14, 26, p)
+      + text(chipX + 50, y + 6, chip.label, 17, 'bold') + '</g>';
+    chipX += cw + 16;
+  });
+  body += chrome(p, W, H);
+  return svgDoc(W, H, p, body);
+}
+
+function achievementsCard(p) {
+  const W = 1280, cols = 2, cellW = (W - 80 - 20) / cols, rowH = 106;
+  const rows = Math.ceil(config.achievements.length / cols), H = 92 + rows * rowH + 26;
+  let body = noise(p, W, H, 29, [], 24, 0.16);
+  body += termTitle(40, 54, 'ls achievements/', p);
+  body += group('pop', 0.8, lineIcon('trophy', W - 92, 26, 44, p));
+  config.achievements.forEach((a, i) => {
+    const x = 40 + (i % cols) * (cellW + 20), y = 88 + Math.floor(i / cols) * rowH;
+    const d = 0.45 + (i % cols) * 0.35 + Math.floor(i / cols) * 0.55;
+    let inner = `<rect x="${n1(x)}" y="${y}" width="${n1(cellW)}" height="${rowH - 14}" rx="14" fill="${p.bg}" fill-opacity="0.62" stroke="${p.accent}" stroke-opacity="0.42" stroke-width="1.8"/>`
+      + sq(x + 18, y + 18, 56, 'f1', '', 0, 12, ' opacity="0.75"')
+      + lineIcon(a.icon, x + 29, y + 29, 34, p)
+      + text(x + 94, y + 40, a.title, 21, 'bold accent', 'start', 0, '');
+    wrap(a.proof, 46).slice(0, 2).forEach((line, li) => {
+      inner += text(x + 94, y + 66 + li * 21, line, 15.5, 'muted', 'start', 0);
+    });
+    body += `<g class="flip"${ph(d)}${MID && d > MID_T ? ' opacity="0.13"' : ''}>${inner}</g>`;
+  });
+  body += chrome(p, W, H);
+  return svgDoc(W, H, p, body);
+}
+
 function stackCard(p) {
-  const W = 1280, cols = 8, tileW = (W - 80 - (cols - 1) * 16) / cols, tileH = 122;
+  const W = 1280, cols = 9, tileW = (W - 80 - (cols - 1) * 16) / cols, tileH = 122;
   const rows = Math.ceil(config.stack.length / cols), H = 108 + rows * (tileH + 16) + 18;
   let body = noise(p, W, H, 23, [], 24, 0.18);
   body += termTitle(40, 54, 'ls stack/', p);
@@ -346,8 +417,8 @@ function stackCard(p) {
       + `<rect x="${n1(x)}" y="${y}" width="${n1(tileW)}" height="${tileH}" rx="14" fill="${p.bg}" fill-opacity="0.72" stroke="${p.accent}" stroke-opacity="0.45" stroke-width="1.8"/>`
       + sq(x + 9, y + 9, 9, 'fa', '', 0, 2.5, ' opacity="0.85"')
       + sq(x + tileW - 18, y + 9, 9, 'f3', '', 0, 2.5)
-      + logo(x + tileW / 2 - 23, y + 18, 46, t.icon, p)
-      + text(x + tileW / 2, y + tileH - 18, t.name, 16, 'bold', 'middle')
+      + logo(x + tileW / 2 - 21, y + 20, 42, t.icon, p)
+      + text(x + tileW / 2, y + tileH - 18, t.name, 14.5, 'bold', 'middle')
       + '</g>';
   });
   body += chrome(p, W, H);
@@ -594,8 +665,10 @@ function sampleData() {
 const outDir = MID ? 'profile/cards-mid' : 'profile/cards';
 await mkdir(`${root}/${outDir}`, { recursive: true });
 const builders = [
-  ['header', (p, m) => headerCard(p, m), 'NG.DUY - builder of automation tools, desktop apps and reverse-engineering projects, Vietnam'],
+  ['header', (p, m) => headerCard(p, m), 'NG.DUY - builder of automation tools, desktop apps, reverse-engineering projects and vibe-coding videos, Hai Phong, Vietnam'],
+  ['intro', p => introCard(p), 'Intro: NG.DUY, builder from Hai Phong, Vietnam - automation, desktop apps, reverse engineering, content creator'],
   ['about', p => aboutCard(p), 'About, shown as a git log'],
+  ['achievements', p => achievementsCard(p), 'Achievements: AUTO-QUEST, Auto Onluyen platform, Zeyoz, Smailwolf M3 Pro driver, OpenNOW-ORC, Focus-Wind port, vibe-coding content, AbsentMotion fork'],
   ['stack', p => stackCard(p), 'Tech stack'],
   ['stats', p => statsCard(p), 'GitHub stats'],
   ['languages', p => languagesCard(p), 'Language mix'],
@@ -612,11 +685,13 @@ for (const [name, build] of builders) {
 }
 if (!MID) {
   const pic = (name, alt, width) =>
-    `<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/${name}-dark.svg?v=6"><img src="profile/cards/${name}-light.svg?v=6" width="${width}" alt="${esc(alt)}"></picture>`;
+    `<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/${name}-dark.svg?v=7"><img src="profile/cards/${name}-light.svg?v=7" width="${width}" alt="${esc(alt)}"></picture>`;
   const altOf = name => builders.find(b => b[0] === name)[2];
   const readme = [
     pic('header', altOf('header'), '100%'), '',
+    pic('intro', altOf('intro'), '100%'), '',
     pic('about', altOf('about'), '100%'), '',
+    pic('achievements', altOf('achievements'), '100%'), '',
     pic('stack', altOf('stack'), '100%'), '',
     pic('stats', altOf('stats'), '49%') + ' ' + pic('languages', altOf('languages'), '49%'), '',
     pic('streak', altOf('streak'), '100%'), '',

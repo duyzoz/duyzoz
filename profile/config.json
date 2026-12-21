@@ -1,1 +1,252 @@
-{"about":[{"detail":"Rust + Tauri + WebCodecs, QUIC datagrams, adaptive FEC","message":"building Zeyoz, a clean-room remote desktop core"},{"detail":"bank-first solving, verified answers only, shared admin","message":"maintaining the Auto Onluyen platform and answer bank"},{"detail":"Smailwolf M3 Pro driver, Focus-Wind port, weak-PC first","message":"learning Rust and Tauri by shipping desktop apps"},{"detail":"Discord Quests PWA on Cloudflare Workers, Tampermonkey tools","message":"shipped AUTO-QUEST and a shelf of userscripts"},{"detail":"April 2025, first repos, first stars","message":"joined GitHub and started building in public"}],"accent":"orange","avatar":"profile/avatar.jpg","displayName":"NG.DUY","links":[{"handle":"@duyvibecoding","icon":"tiktok","label":"TikTok","url":"https://www.tiktok.com/@duyvibecoding"},{"handle":"@duyzoz","icon":"github","label":"GitHub","url":"https://github.com/duyzoz"},{"handle":"Nguyen Duy","icon":"facebook","label":"Facebook","url":"https://www.facebook.com/profile.php?id=100094384928226"},{"handle":"duyzozz282010@gmail.com","icon":"gmail","label":"Email","url":"mailto:duyzozz282010@gmail.com"}],"location":"Vietnam","projects":[{"description":"Discord Quests automation as a pure-web PWA. Token stays in the browser, no Electron, no proxy.","language":"JavaScript","name":"AUTO-QUEST","repo":"duyzoz/AUTO-QUEST","tags":["PWA","Cloudflare Workers","Discord"]},{"description":"Remade mouse driver as a light Rust + Tauri desktop app with full HID protocol support.","language":"TypeScript","name":"Smail-Wolf-M3-Pro","repo":"duyzoz/Smail-Wolf-M3-Pro","tags":["Rust","Tauri","HID"]},{"description":"Tauri v2 port of Focus-Wind with full feature parity, 26 bugs fixed, tuned for weak PCs.","language":"HTML","name":"Focus-Wind-Tauri","repo":"duyzoz/Focus-Wind-Tauri","tags":["Rust","Tauri","Desktop"]},{"description":"Vietnamese remake of the OpenNOW GeForce NOW client with OCR overlay translation.","language":"Rust","name":"OpenNOW-ORC","repo":"duyzoz/OpenNOW-ORC","tags":["Rust","OCR","Streaming"]}],"role":"Builder of automation tools, desktop apps and reverse-engineering projects","stack":[{"icon":"javascript","name":"JavaScript"},{"icon":"typescript","name":"TypeScript"},{"icon":"rust","name":"Rust"},{"icon":"tauri","name":"Tauri"},{"icon":"electron","name":"Electron"},{"icon":"cloudflare","name":"Cloudflare"},{"icon":"html5","name":"HTML5"},{"icon":"css","name":"CSS"},{"icon":"python","name":"Python"},{"icon":"nodedotjs","name":"Node.js"},{"icon":"githubactions","name":"GitHub Actions"},{"icon":"tampermonkey","name":"Tampermonkey"},{"icon":"vite","name":"Vite"},{"icon":"react","name":"React"},{"icon":"git","name":"Git"},{"icon":"discord","name":"Discord"}],"username":"duyzoz"}
+{
+  "about": [
+    {
+      "message": "building in public from Hai Phong, Vietnam",
+      "detail": "automation, desktop apps, RE and daily vibe-coding videos"
+    },
+    {
+      "detail": "Rust + Tauri + WebCodecs, QUIC datagrams, adaptive FEC",
+      "message": "building Zeyoz, a clean-room remote desktop core"
+    },
+    {
+      "detail": "bank-first solving, verified answers only, shared admin",
+      "message": "maintaining the Auto Onluyen platform and answer bank"
+    },
+    {
+      "detail": "Smailwolf M3 Pro driver, Focus-Wind port, weak-PC first",
+      "message": "learning Rust and Tauri by shipping desktop apps"
+    },
+    {
+      "message": "shipped AUTO-QUEST and a shelf of userscripts",
+      "detail": "Discord Quests PWA on Cloudflare Workers, Tampermonkey tools"
+    },
+    {
+      "detail": "April 2025, first repos, first stars",
+      "message": "joined GitHub and started building in public"
+    }
+  ],
+  "accent": "orange",
+  "avatar": "profile/avatar.jpg",
+  "displayName": "NG.DUY",
+  "links": [
+    {
+      "handle": "@duyvibecoding",
+      "icon": "tiktok",
+      "label": "TikTok",
+      "url": "https://www.tiktok.com/@duyvibecoding"
+    },
+    {
+      "handle": "@duyzoz",
+      "icon": "github",
+      "label": "GitHub",
+      "url": "https://github.com/duyzoz"
+    },
+    {
+      "handle": "Nguyen Duy",
+      "icon": "facebook",
+      "label": "Facebook",
+      "url": "https://www.facebook.com/profile.php?id=100094384928226"
+    },
+    {
+      "handle": "duyzozz282010@gmail.com",
+      "icon": "gmail",
+      "label": "Email",
+      "url": "mailto:duyzozz282010@gmail.com"
+    }
+  ],
+  "location": "Hai Phong, Vietnam",
+  "projects": [
+    {
+      "description": "Discord Quests automation as a pure-web PWA. Token stays in the browser, no Electron, no proxy.",
+      "language": "JavaScript",
+      "name": "AUTO-QUEST",
+      "repo": "duyzoz/AUTO-QUEST",
+      "tags": [
+        "PWA",
+        "Cloudflare Workers",
+        "Discord"
+      ]
+    },
+    {
+      "description": "Remade mouse driver as a light Rust + Tauri desktop app with full HID protocol support.",
+      "language": "TypeScript",
+      "name": "Smail-Wolf-M3-Pro",
+      "repo": "duyzoz/Smail-Wolf-M3-Pro",
+      "tags": [
+        "Rust",
+        "Tauri",
+        "HID"
+      ]
+    },
+    {
+      "description": "Tauri v2 port of Focus-Wind with full feature parity, 26 bugs fixed, tuned for weak PCs.",
+      "language": "HTML",
+      "name": "Focus-Wind-Tauri",
+      "repo": "duyzoz/Focus-Wind-Tauri",
+      "tags": [
+        "Rust",
+        "Tauri",
+        "Desktop"
+      ]
+    },
+    {
+      "description": "Vietnamese remake of the OpenNOW GeForce NOW client with OCR overlay translation.",
+      "language": "Rust",
+      "name": "OpenNOW-ORC",
+      "repo": "duyzoz/OpenNOW-ORC",
+      "tags": [
+        "Rust",
+        "OCR",
+        "Streaming"
+      ]
+    }
+  ],
+  "role": "Automation tools, desktop apps, reverse engineering and vibe-coding videos",
+  "stack": [
+    {
+      "icon": "javascript",
+      "name": "JavaScript"
+    },
+    {
+      "icon": "typescript",
+      "name": "TypeScript"
+    },
+    {
+      "icon": "rust",
+      "name": "Rust"
+    },
+    {
+      "icon": "tauri",
+      "name": "Tauri"
+    },
+    {
+      "icon": "electron",
+      "name": "Electron"
+    },
+    {
+      "icon": "cloudflareworkers",
+      "name": "CF Workers"
+    },
+    {
+      "icon": "html5",
+      "name": "HTML5"
+    },
+    {
+      "icon": "css",
+      "name": "CSS"
+    },
+    {
+      "icon": "python",
+      "name": "Python"
+    },
+    {
+      "icon": "nodedotjs",
+      "name": "Node.js"
+    },
+    {
+      "icon": "githubactions",
+      "name": "GH Actions"
+    },
+    {
+      "icon": "tampermonkey",
+      "name": "Tampermonkey"
+    },
+    {
+      "icon": "vite",
+      "name": "Vite"
+    },
+    {
+      "icon": "react",
+      "name": "React"
+    },
+    {
+      "icon": "git",
+      "name": "Git"
+    },
+    {
+      "icon": "discord",
+      "name": "Discord"
+    },
+    {
+      "icon": "tiktok",
+      "name": "TikTok"
+    },
+    {
+      "icon": "ffmpeg",
+      "name": "FFmpeg"
+    }
+  ],
+  "username": "duyzoz",
+  "intro": {
+    "lines": [
+      "Hi, I'm NG.DUY - a builder from Hai Phong, Vietnam.",
+      "I ship automation tools, desktop apps and reverse-engineering projects,",
+      "then turn the whole process into vibe-coding videos as @duyvibecoding.",
+      "Weak-PC first: everything I build has to run fast on modest hardware."
+    ],
+    "chips": [
+      {
+        "icon": "bolt",
+        "label": "Automation"
+      },
+      {
+        "icon": "cpu",
+        "label": "Desktop apps"
+      },
+      {
+        "icon": "code",
+        "label": "Reverse engineering"
+      },
+      {
+        "icon": "video",
+        "label": "Content creator"
+      },
+      {
+        "icon": "pin",
+        "label": "Hai Phong, Vietnam"
+      }
+    ]
+  },
+  "achievements": [
+    {
+      "icon": "bolt",
+      "title": "AUTO-QUEST",
+      "proof": "Discord Quests automation PWA/Electron, live on Cloudflare Workers"
+    },
+    {
+      "icon": "shield",
+      "title": "Auto Onluyen platform",
+      "proof": "Commercial solving platform, 3,300+ verified answers in the bank"
+    },
+    {
+      "icon": "rocket",
+      "title": "Zeyoz remote desktop",
+      "proof": "Rust + Tauri core, QUIC datagrams with adaptive FEC"
+    },
+    {
+      "icon": "mouse",
+      "title": "Smailwolf M3 Pro driver",
+      "proof": "Rust/Tauri HID driver remake with published releases"
+    },
+    {
+      "icon": "globe",
+      "title": "OpenNOW-ORC",
+      "proof": "Vietnamese GeForce NOW client fork, OCR translation overlay"
+    },
+    {
+      "icon": "medal",
+      "title": "Focus-Wind Tauri port",
+      "proof": "Full feature parity, 26 bugs fixed, tuned for weak PCs"
+    },
+    {
+      "icon": "video",
+      "title": "Vibe-coding content",
+      "proof": "100-day vibe-code series + daily GitHub repo reviews on TikTok"
+    },
+    {
+      "icon": "star",
+      "title": "AbsentMotion fork",
+      "proof": "Tracking upstream motion-design tool, testing every release"
+    }
+  ]
+}
